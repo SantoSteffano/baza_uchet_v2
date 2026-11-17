@@ -1,0 +1,48 @@
+name: Windows demonstration build
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [master]
+    paths:
+      - 'baza_uchet/**'
+      - BazaUchetDev.sql
+      - database/KladrSeed.sql.zip
+      - .github/workflows/windows-demo.yml
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '8.0.x'
+      - name: Publish the self-contained Windows app
+        run: >
+          dotnet publish baza_uchet/baza_uchet.csproj -c Release -r win-x64
+          --self-contained true -p:DemoPackage=true -p:DebugType=None -p:DebugSymbols=false
+          --output "${{ runner.temp }}/baza-uchet-demo"
+      - name: Prepare and reopen the demo database on Windows
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'baza-uchet-demo'
+          $app = Join-Path $folder 'baza_uchet.exe'
+          $log = Join-Path $folder 'demo-setup.log'
+          foreach ($attempt in 1..2) {
+            Write-Host "Database preparation attempt $attempt"
+            $process = Start-Process -FilePath $app -ArgumentList '--prepare-demo' -Wait -PassThru
+            if (Test-Path $log) { Get-Content -Path $log -Encoding utf8 }
+            if ($process.ExitCode -ne 0) { throw "Database preparation exited with code $($process.ExitCode)." }
+          }
+          Remove-Item -LiteralPath $log
+      - uses: actions/upload-artifact@v7
+        with:
+          name: baza-uchet-demo-windows-x64
+          path: ${{ runner.temp }}/baza-uchet-demo
+          if-no-files-found: error
+          retention-days: 30
