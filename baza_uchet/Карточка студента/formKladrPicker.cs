@@ -12,6 +12,7 @@ namespace baza_uchet
         private DataView? _regionsView;
         private DataView? _citiesView;
         private DataView? _streetsView;
+        private bool _bindingLists;
 
         public formKladrPicker()
         {
@@ -20,7 +21,15 @@ namespace baza_uchet
 
         private void formKladrPicker_Load(object sender, EventArgs e)
         {
-            LoadRegions();
+            try
+            {
+                LoadRegions();
+            }
+            catch (SqlException error)
+            {
+                ShowLookupError("регионы", error);
+                DialogResult = DialogResult.Cancel;
+            }
         }
 
         private static string BuildContainsFilter(string text)
@@ -36,11 +45,7 @@ namespace baza_uchet
             new SqlDataAdapter("SELECT * FROM КладрРегионы ORDER BY Название", connection).Fill(table);
 
             _regionsView = new DataView(table);
-
-            cmbRegion.DisplayMember = "Название";
-            cmbRegion.ValueMember = "ID";
-            cmbRegion.DataSource = _regionsView;
-            cmbRegion.SelectedIndex = -1;
+            BindList(cmbRegion, _regionsView);
         }
 
         private void cmbRegion_TextUpdate(object sender, EventArgs e)
@@ -52,33 +57,36 @@ namespace baza_uchet
 
         private void cmbRegion_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (cmbRegion.SelectedValue is not int regionId)
-            {
-                cmbCity.Enabled = false;
-                cmbCity.DataSource = null;
-                cmbStreet.Enabled = false;
-                cmbStreet.DataSource = null;
+            if (_bindingLists)
                 return;
-            }
 
-            LoadCities(regionId);
-            cmbCity.Enabled = true;
+            _citiesView = _streetsView = null;
+            BindList(cmbCity, null);
+            BindList(cmbStreet, null);
+            if (cmbRegion.SelectedValue is not int regionId)
+                return;
+
+            try
+            {
+                LoadCities(regionId);
+            }
+            catch (SqlException error)
+            {
+                ShowLookupError("населённые пункты", error);
+            }
         }
 
         private void LoadCities(int regionId)
         {
             using var connection = new SqlConnection(DbConfig.ConnectionString);
             var table = new DataTable();
-            var command = new SqlCommand("SELECT * FROM КладрНаселенныеПункты WHERE РегионId = @regionId ORDER BY Название", connection);
+            using var command = new SqlCommand("SELECT ID, Название FROM КладрНаселенныеПункты WHERE РегионId = @regionId ORDER BY Название", connection);
             command.Parameters.AddWithValue("@regionId", regionId);
             new SqlDataAdapter(command).Fill(table);
 
             _citiesView = new DataView(table);
 
-            cmbCity.DisplayMember = "Название";
-            cmbCity.ValueMember = "ID";
-            cmbCity.DataSource = _citiesView;
-            cmbCity.SelectedIndex = -1;
+            BindList(cmbCity, _citiesView);
         }
 
         private void cmbCity_TextUpdate(object sender, EventArgs e)
@@ -90,32 +98,57 @@ namespace baza_uchet
 
         private void cmbCity_SelectedIndexChanged(object sender, EventArgs e)
         {
-            if (cmbCity.SelectedValue is not int cityId)
-            {
-                cmbStreet.Enabled = false;
-                cmbStreet.DataSource = null;
+            if (_bindingLists)
                 return;
-            }
 
-            LoadStreets(cityId);
-            cmbStreet.Enabled = true;
+            _streetsView = null;
+            BindList(cmbStreet, null);
+            if (cmbCity.SelectedValue is not int cityId)
+                return;
+
+            try
+            {
+                LoadStreets(cityId);
+            }
+            catch (SqlException error)
+            {
+                ShowLookupError("улицы", error);
+            }
         }
 
         private void LoadStreets(int cityId)
         {
             using var connection = new SqlConnection(DbConfig.ConnectionString);
             var table = new DataTable();
-            var command = new SqlCommand("SELECT * FROM КладрУлицы WHERE НаселенныйПунктId = @cityId ORDER BY Название", connection);
+            using var command = new SqlCommand("SELECT ID, Название FROM КладрУлицы WHERE НаселенныйПунктId = @cityId ORDER BY Название", connection);
             command.Parameters.AddWithValue("@cityId", cityId);
             new SqlDataAdapter(command).Fill(table);
 
             _streetsView = new DataView(table);
 
-            cmbStreet.DisplayMember = "Название";
-            cmbStreet.ValueMember = "ID";
-            cmbStreet.DataSource = _streetsView;
-            cmbStreet.SelectedIndex = -1;
+            BindList(cmbStreet, _streetsView);
         }
+
+        private void BindList(ComboBox combo, DataView? view)
+        {
+            _bindingLists = true;
+            try
+            {
+                combo.DisplayMember = "Название";
+                combo.ValueMember = "ID";
+                combo.DataSource = view;
+                combo.SelectedIndex = -1;
+                combo.Enabled = view is not null;
+            }
+            finally
+            {
+                _bindingLists = false;
+            }
+        }
+
+        private void ShowLookupError(string part, SqlException error) =>
+            MessageBox.Show(this, $"Не удалось загрузить {part}. Код SQL — {error.Number}.",
+                "КЛАДР", MessageBoxButtons.OK, MessageBoxIcon.Warning);
 
         private void cmbStreet_TextUpdate(object sender, EventArgs e)
         {

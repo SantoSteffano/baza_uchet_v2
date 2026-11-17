@@ -6,19 +6,28 @@ namespace baza_uchet
         ///  The main entry point for the application.
         /// </summary>
         [STAThread]
-        static void Main()
+        static int Main(string[] args)
         {
+#if DEMO_PACKAGE
+            if (args is ["--prepare-demo"])
+                return DemoDatabase.PrepareFromCommandLine();
+#endif
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
 
+#if DEMO_PACKAGE
+            if (!DemoDatabase.ShowPreparation())
+                return 1;
+#endif
             using (var auth = new formAuth())
             {
                 if (auth.ShowDialog() != DialogResult.OK)
-                    return;
+                    return 0;
             }
 
             Application.Run(new formMain());
+            return 0;
         }
     }
 }

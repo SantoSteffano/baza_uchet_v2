@@ -526,6 +526,28 @@ BEGIN TRY
                 (CONVERT(bigint, ID) * 982451653 + 2096093937) % CONVERT(bigint, 4294967296)), 2));
     END;
 
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.КладрНаселенныеПункты') AND name = N'IX_КладрНаселенныеПункты_Регион')
+        CREATE INDEX [IX_КладрНаселенныеПункты_Регион]
+            ON dbo.[КладрНаселенныеПункты] ([РегионId], [Название]);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.КладрУлицы') AND name = N'IX_КладрУлицы_НаселенныйПункт')
+        CREATE INDEX [IX_КладрУлицы_НаселенныйПункт]
+            ON dbo.[КладрУлицы] ([НаселенныйПунктId], [Название]);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.ДокументыЛичности') AND name = N'IX_ДокументыЛичности_Студент')
+        CREATE INDEX [IX_ДокументыЛичности_Студент] ON dbo.[ДокументыЛичности] ([СтудентId]);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.ДокументыОбОбразовании') AND name = N'IX_ДокументыОбОбразовании_Студент')
+        CREATE INDEX [IX_ДокументыОбОбразовании_Студент] ON dbo.[ДокументыОбОбразовании] ([СтудентId]);
+
+    IF NOT EXISTS (SELECT 1 FROM sys.indexes
+        WHERE object_id = OBJECT_ID(N'dbo.ДокументыАбитуриента') AND name = N'IX_ДокументыАбитуриента_Студент')
+        CREATE INDEX [IX_ДокументыАбитуриента_Студент] ON dbo.[ДокументыАбитуриента] ([СтудентId]);
+
     COMMIT TRANSACTION;
 END TRY
 BEGIN CATCH

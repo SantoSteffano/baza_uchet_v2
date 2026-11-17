@@ -12,4 +12,13 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
   </ItemGroup>
 
+  <PropertyGroup Condition="'$(DemoPackage)' == 'true'">
+    <DefineConstants>$(DefineConstants);DEMO_PACKAGE</DefineConstants>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(DemoPackage)' == 'true'">
+    <EmbeddedResource Include="../BazaUchetDev.sql" LogicalName="BazaUchetDev.sql" />
+    <EmbeddedResource Include="../database/KladrSeed.sql.zip" LogicalName="KladrSeed.sql.zip" />
+  </ItemGroup>
+
 </Project>

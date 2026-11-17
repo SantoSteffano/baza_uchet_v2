@@ -7,6 +7,7 @@ namespace baza_uchet
     {
         private int? _studentId;
         private int? _educationDocumentId;
+        internal bool HasSavedStudent { get; private set; }
 
         public formStudentCard(int? studentId = null)
         {
@@ -67,22 +68,40 @@ namespace baza_uchet
 
         private void formStudentCard_Load(object sender, EventArgs e)
         {
-            LoadCitizenships();
-            LoadEducationLookups();
-
-            if (_studentId.HasValue)
+            string stage = "подключение к базе";
+            try
             {
-                LoadStudent(_studentId.Value);
-                LoadEducationDocument(_studentId.Value);
-                LoadDocuments();
-                LoadFamily();
+                using var connection = new SqlConnection(DbConfig.ConnectionString);
+                connection.Open();
+                stage = "загрузка справочников";
+                LoadLookups(connection);
+
+                if (_studentId is not int studentId)
+                    return;
+
+                stage = "загрузка анкеты";
+                LoadStudent(studentId, connection);
+                stage = "загрузка сведений об образовании";
+                LoadEducationDocument(studentId, connection);
+                stage = "загрузка документов";
+                LoadDocuments(connection);
+                stage = "загрузка сведений о семье";
+                LoadFamily(connection);
+            }
+            catch (SqlException error)
+            {
+                string message = error.Number == -2 ? "Истекло время ожидания SQL Server." : "Ошибка SQL Server.";
+                MessageBox.Show(this, $"{message}\nЭтап — {stage}. Код SQL — {error.Number}.",
+                    "Не удалось открыть карточку", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                DialogResult = DialogResult.Cancel;
+                Close();
             }
         }
 
-        private void LoadFamily()
+        private void LoadFamily(SqlConnection? sharedConnection = null)
         {
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            var command = new SqlCommand(@"
+            using var ownConnection = sharedConnection is null ? new SqlConnection(DbConfig.ConnectionString) : null;
+            using var command = new SqlCommand(@"
                 SELECT ID, Роль,
                     LTRIM(CONCAT(Фамилия, ' ', Имя, ' ', Отчество)) AS ФИО,
                     Телефон
@@ -90,11 +109,12 @@ namespace baza_uchet
                 WHERE СтудентId = @id
                 ORDER BY
                     CASE Роль WHEN N'Мать' THEN 0 WHEN N'Отец' THEN 1 ELSE 2 END,
-                    ФИО", connection);
+                    ФИО", sharedConnection ?? ownConnection);
             command.Parameters.AddWithValue("@id", _studentId!.Value);
 
             var table = new DataTable();
-            new SqlDataAdapter(command).Fill(table);
+            using var adapter = new SqlDataAdapter(command);
+            adapter.Fill(table);
 
             lvFamily.Items.Clear();
 
@@ -192,10 +212,10 @@ namespace baza_uchet
             }
         }
 
-        private void LoadDocuments()
+        private void LoadDocuments(SqlConnection? sharedConnection = null)
         {
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            var command = new SqlCommand(@"
+            using var ownConnection = sharedConnection is null ? new SqlConnection(DbConfig.ConnectionString) : null;
+            using var command = new SqlCommand(@"
                 SELECT 1 AS ГруппаId, N'Личность' AS Группа, дл.ID AS ДокументId, вд.Название AS [Вид документа],
                     CONCAT(дл.Серия, ' ', дл.Номер) AS [Серия и номер], дл.ДатаВыдачи AS Дата,
                     CASE дл.Статус WHEN 1 THEN N'Не проверен' WHEN 2 THEN N'В обработке' ELSE N'Проверен' END AS Статус
@@ -221,11 +241,12 @@ namespace baza_uchet
                 JOIN ВидыДокументов вд ON да.ВидДокументаId = вд.ID
                 WHERE да.СтудентId = @id
 
-                ORDER BY 1", connection);
+                ORDER BY 1", sharedConnection ?? ownConnection);
             command.Parameters.AddWithValue("@id", _studentId!.Value);
 
             var table = new DataTable();
-            new SqlDataAdapter(command).Fill(table);
+            using var adapter = new SqlDataAdapter(command);
+            adapter.Fill(table);
 
             lvDocuments.Items.Clear();
             lvDocuments.Groups.Clear();
@@ -351,53 +372,42 @@ namespace baza_uchet
             if (groupId == 2) LoadEducationDocument(_studentId!.Value);
         }
 
-        private void LoadEducationLookups()
+        private void LoadLookups(SqlConnection connection)
         {
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
+            using var adapter = new SqlDataAdapter(@"
+                SELECT ID, Название FROM Гражданство;
+                SELECT ID, Название FROM ТипыУчебныхЗаведений;
+                SELECT ID, Название FROM ЯзыкиИзучения;
+                SELECT ID, Название FROM ВидыОбразования;
+                SELECT ID, Название FROM ВидыДокументов WHERE ТипДокументаId = 2;", connection);
+            var lookups = new DataSet();
+            adapter.Fill(lookups);
 
-            var institutionTypes = new DataTable();
-            new SqlDataAdapter("SELECT * FROM ТипыУчебныхЗаведений", connection).Fill(institutionTypes);
-            cmbInstitutionType.DataSource = institutionTypes;
-            cmbInstitutionType.DisplayMember = "Название";
-            cmbInstitutionType.ValueMember = "ID";
-            cmbInstitutionType.SelectedIndex = -1;
-
-            var countries = new DataTable();
-            new SqlDataAdapter("SELECT * FROM Гражданство", connection).Fill(countries);
-            cmbCountry.DataSource = countries;
-            cmbCountry.DisplayMember = "Название";
-            cmbCountry.ValueMember = "ID";
-            cmbCountry.SelectedIndex = -1;
-
-            var languages = new DataTable();
-            new SqlDataAdapter("SELECT * FROM ЯзыкиИзучения", connection).Fill(languages);
-            cmbLanguage.DataSource = languages;
-            cmbLanguage.DisplayMember = "Название";
-            cmbLanguage.ValueMember = "ID";
-            cmbLanguage.SelectedIndex = -1;
-
-            var educationTypes = new DataTable();
-            new SqlDataAdapter("SELECT * FROM ВидыОбразования", connection).Fill(educationTypes);
-            cmbEducationType.DataSource = educationTypes;
-            cmbEducationType.DisplayMember = "Название";
-            cmbEducationType.ValueMember = "ID";
-            cmbEducationType.SelectedIndex = -1;
-
-            var docTypes = new DataTable();
-            new SqlDataAdapter("SELECT * FROM ВидыДокументов WHERE ТипДокументаId = 2", connection).Fill(docTypes);
-            cmbEduDocType.DataSource = docTypes;
-            cmbEduDocType.DisplayMember = "Название";
-            cmbEduDocType.ValueMember = "ID";
-            cmbEduDocType.SelectedIndex = -1;
+            BindLookup(cmbCitizenship, lookups.Tables[0]);
+            BindLookup(cmbCountry, lookups.Tables[0].Copy());
+            BindLookup(cmbInstitutionType, lookups.Tables[1]);
+            BindLookup(cmbLanguage, lookups.Tables[2]);
+            BindLookup(cmbEducationType, lookups.Tables[3]);
+            BindLookup(cmbEduDocType, lookups.Tables[4]);
         }
 
-        private void LoadEducationDocument(int studentId)
+        private static void BindLookup(ComboBox combo, DataTable table)
         {
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            var command = new SqlCommand("SELECT TOP 1 * FROM ДокументыОбОбразовании WHERE СтудентId = @id", connection);
+            combo.DisplayMember = "Название";
+            combo.ValueMember = "ID";
+            combo.DataSource = table;
+            combo.SelectedIndex = -1;
+        }
+
+        private void LoadEducationDocument(int studentId, SqlConnection? sharedConnection = null)
+        {
+            using var ownConnection = sharedConnection is null ? new SqlConnection(DbConfig.ConnectionString) : null;
+            using var command = new SqlCommand(
+                "SELECT TOP 1 * FROM ДокументыОбОбразовании WHERE СтудентId = @id ORDER BY ID",
+                sharedConnection ?? ownConnection);
             command.Parameters.AddWithValue("@id", studentId);
 
-            connection.Open();
+            ownConnection?.Open();
             using var reader = command.ExecuteReader();
             if (!reader.Read())
             {
@@ -486,26 +496,13 @@ namespace baza_uchet
             }
         }
 
-        private void LoadCitizenships()
+        private void LoadStudent(int studentId, SqlConnection? sharedConnection = null)
         {
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            var adapter = new SqlDataAdapter("SELECT * FROM Гражданство", connection);
-            var table = new DataTable();
-            adapter.Fill(table);
-
-            cmbCitizenship.DataSource = table;
-            cmbCitizenship.DisplayMember = "Название";
-            cmbCitizenship.ValueMember = "ID";
-            cmbCitizenship.SelectedIndex = -1;
-        }
-
-        private void LoadStudent(int studentId)
-        {
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            var command = new SqlCommand("SELECT * FROM Студенты WHERE ID = @id", connection);
+            using var ownConnection = sharedConnection is null ? new SqlConnection(DbConfig.ConnectionString) : null;
+            using var command = new SqlCommand("SELECT * FROM Студенты WHERE ID = @id", sharedConnection ?? ownConnection);
             command.Parameters.AddWithValue("@id", studentId);
 
-            connection.Open();
+            ownConnection?.Open();
             using var reader = command.ExecuteReader();
             if (!reader.Read()) return;
 
@@ -681,6 +678,7 @@ namespace baza_uchet
             {
                 _studentId = (int)command.ExecuteScalar();
             }
+            HasSavedStudent = true;
 
             LoadStudent(_studentId.Value);
 

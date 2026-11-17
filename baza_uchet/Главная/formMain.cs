@@ -16,7 +16,8 @@ namespace baza_uchet
         {
             using var card = new formStudentCard();
             FormNavigation.ShowDialog(this, card);
-            LoadStudents();
+            if (card.HasSavedStudent)
+                LoadStudents();
         }
 
         private void btnExit_Click(object sender, EventArgs e)
@@ -31,16 +32,23 @@ namespace baza_uchet
 
         private void LoadStudents()
         {
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            var adapter = new SqlDataAdapter(@"
-                SELECT с.ID, с.Имя, с.Фамилия, с.Отчество, п.Название AS [Программа обучения]
-                FROM Студенты с
-                LEFT JOIN [Программы обучения] п ON с.ProgramId = п.ID", connection);
-            var table = new DataTable();
-            adapter.Fill(table);
-            dataGridView1.DataSource = table;
-
-            GridStyle.ShrinkIdColumn(dataGridView1);
+            try
+            {
+                using var connection = new SqlConnection(DbConfig.ConnectionString);
+                using var adapter = new SqlDataAdapter(@"
+                    SELECT с.ID, с.Имя, с.Фамилия, с.Отчество, п.Название AS [Программа обучения]
+                    FROM Студенты с
+                    LEFT JOIN [Программы обучения] п ON с.ProgramId = п.ID", connection);
+                var table = new DataTable();
+                adapter.Fill(table);
+                dataGridView1.DataSource = table;
+                GridStyle.ShrinkIdColumn(dataGridView1);
+            }
+            catch (SqlException error)
+            {
+                MessageBox.Show(this, $"Не удалось загрузить список абитуриентов. Код SQL — {error.Number}.",
+                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void contextMenuStrip1_Opening(object sender, System.ComponentModel.CancelEventArgs e)
@@ -116,7 +124,8 @@ namespace baza_uchet
 
             using var card = new formStudentCard(studentId);
             FormNavigation.ShowDialog(this, card);
-            LoadStudents();
+            if (card.HasSavedStudent)
+                LoadStudents();
         }
     }
 }
