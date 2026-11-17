@@ -410,6 +410,15 @@ BEGIN TRY
             );';
     END;
 
+    IF COL_LENGTH(N'dbo.ЗаявкиНаКурсы', N'Номер') IS NULL
+    BEGIN
+        -- Нечётный множитель переставляет 32-битные значения ID без повторов.
+        ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD [Номер] AS CONVERT(nvarchar(18),
+            N'ВШТЭ-' + CONVERT(nchar(4), DATEPART(year, [ДатаСоздания])) + N'-' +
+            CONVERT(varchar(8), CONVERT(binary(4),
+                (CONVERT(bigint, ID) * 982451653 + 2096093937) % CONVERT(bigint, 4294967296)), 2));
+    END;
+
     COMMIT TRANSACTION;
 END TRY
 BEGIN CATCH

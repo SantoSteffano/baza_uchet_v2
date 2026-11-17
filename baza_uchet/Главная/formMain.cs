@@ -15,7 +15,7 @@ namespace baza_uchet
         private void btnAdd_Click(object? sender, EventArgs e)
         {
             using var card = new formStudentCard();
-            card.ShowDialog(this);
+            FormNavigation.ShowDialog(this, card);
             LoadStudents();
         }
 
@@ -49,83 +49,69 @@ namespace baza_uchet
 
         private void подразделенияToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            this.Hide();
-            var form = new formDepartments();
-            form.ShowDialog();
+            using var form = new formDepartments();
+            FormNavigation.ShowDialog(this, form);
             LoadStudents();
-            this.Show();
         }
 
         private void направленияToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            this.Hide();
-            var form = new formDirections();
-            form.ShowDialog();
+            using var form = new formDirections();
+            FormNavigation.ShowDialog(this, form);
             LoadStudents();
-            this.Show();
         }
 
         private void профилиToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            this.Hide();
-            var form = new formProfiles();
-            form.ShowDialog();
+            using var form = new formProfiles();
+            FormNavigation.ShowDialog(this, form);
             LoadStudents();
-            this.Show();
         }
 
         private void годыНабораToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            this.Hide();
-            var form = new formAdmissionYears();
-            form.ShowDialog();
+            using var form = new formAdmissionYears();
+            FormNavigation.ShowDialog(this, form);
             LoadStudents();
-            this.Show();
         }
 
         private void языкиИзученияToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            this.Hide();
-            var form = new formLanguages();
-            form.ShowDialog();
+            using var form = new formLanguages();
+            FormNavigation.ShowDialog(this, form);
             LoadStudents();
-            this.Show();
         }
 
         private void подготовительныеКурсыToolStripMenuItem_Click(object? sender, EventArgs e)
         {
             using var form = new formPreparatoryCourses();
-            form.ShowDialog(this);
+            FormNavigation.ShowDialog(this, form);
         }
 
         private void предметыToolStripMenuItem_Click(object? sender, EventArgs e)
         {
             using var form = new formCourseLookup(CourseLookup.Subjects);
-            form.ShowDialog(this);
+            FormNavigation.ShowDialog(this, form);
         }
 
         private void сметыToolStripMenuItem_Click(object? sender, EventArgs e)
         {
             using var form = new formCourseLookup(CourseLookup.Estimates);
-            form.ShowDialog(this);
+            FormNavigation.ShowDialog(this, form);
         }
 
         private void гражданствоToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            this.Hide();
-            var form = new formCitizenships();
-            form.ShowDialog();
+            using var form = new formCitizenships();
+            FormNavigation.ShowDialog(this, form);
             LoadStudents();
-            this.Show();
         }
 
         private void документыToolStripMenuItem_Click(object sender, EventArgs e)
         {
-            this.Hide();
-            var form = new formDocuments();
-            form.ShowDialog();
+            using var form = new formDocuments();
+            FormNavigation.ShowDialog(this, form);
             LoadStudents();
-            this.Show();
         }
 
         private void dataGridView1_CellDoubleClick(object sender, DataGridViewCellEventArgs e)
@@ -134,11 +120,9 @@ namespace baza_uchet
 
             int studentId = (int)dataGridView1.Rows[e.RowIndex].Cells["ID"].Value;
 
-            this.Hide();
-            var card = new formStudentCard(studentId);
-            card.ShowDialog();
+            using var card = new formStudentCard(studentId);
+            FormNavigation.ShowDialog(this, card);
             LoadStudents();
-            this.Show();
         }
     }
 }

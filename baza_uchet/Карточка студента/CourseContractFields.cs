@@ -22,6 +22,7 @@ namespace baza_uchet
             Dock = DockStyle.Fill;
             AutoScroll = true;
             Padding = new Padding(10);
+            BackColor = GridStyle.ContractBack;
             _date.Checked = false;
             AddEstimate(0, "Не выбрана");
             _estimate.SelectedIndex = 0;

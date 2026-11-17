@@ -112,7 +112,6 @@ namespace baza_uchet
             Name = "formDocuments";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Виды документов";
-            WindowState = FormWindowState.Maximized;
             Load += formDocuments_Load;
             ((System.ComponentModel.ISupportInitialize)dgvDocuments).EndInit();
             ResumeLayout(false);

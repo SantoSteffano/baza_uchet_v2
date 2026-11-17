@@ -22,7 +22,7 @@ namespace baza_uchet
             _estimates = lookup == CourseLookup.Estimates;
             _table = _estimates ? "dbo.[Сметы]" : "dbo.[Предметы]";
             Text = _estimates ? "Сметы" : "Предметы";
-            StartPosition = FormStartPosition.CenterParent;
+            StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(620, 400);
             Padding = new Padding(12);
             BackColor = GridStyle.PageBack;

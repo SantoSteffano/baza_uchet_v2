@@ -196,14 +196,16 @@ namespace baza_uchet
             // 
             tabControl1.Controls.Add(tabDocuments);
             tabControl1.Controls.Add(tabAddress);
+            tabControl1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             tabControl1.Location = new Point(14, 194);
             tabControl1.Name = "tabControl1";
             tabControl1.SelectedIndex = 0;
-            tabControl1.Size = new Size(600, 640);
+            tabControl1.Size = new Size(600, 410);
             tabControl1.TabIndex = 12;
             // 
             // tabDocuments
             // 
+            tabDocuments.AutoScroll = true;
             tabDocuments.BackColor = Color.FromArgb(244, 245, 247);
             tabDocuments.Controls.Add(lblCitizenship);
             tabDocuments.Controls.Add(cmbCitizenship);
@@ -740,7 +742,7 @@ namespace baza_uchet
             // btnCancel
             // 
             btnCancel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnCancel.Location = new Point(376, 840);
+            btnCancel.Location = new Point(376, 616);
             btnCancel.Name = "btnCancel";
             btnCancel.Size = new Size(110, 32);
             btnCancel.TabIndex = 13;
@@ -751,7 +753,7 @@ namespace baza_uchet
             // btnSave
             // 
             btnSave.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnSave.Location = new Point(504, 840);
+            btnSave.Location = new Point(504, 616);
             btnSave.Name = "btnSave";
             btnSave.Size = new Size(110, 32);
             btnSave.TabIndex = 14;
@@ -763,7 +765,7 @@ namespace baza_uchet
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
             AutoScaleMode = AutoScaleMode.Font;
-            ClientSize = new Size(630, 884);
+            ClientSize = new Size(630, 660);
             Controls.Add(lblRole);
             Controls.Add(cmbRole);
             Controls.Add(lblSurname);
@@ -783,7 +785,7 @@ namespace baza_uchet
             MaximizeBox = false;
             MinimizeBox = false;
             Name = "formFamilyMember";
-            StartPosition = FormStartPosition.CenterParent;
+            StartPosition = FormStartPosition.CenterScreen;
             Text = "Родственник";
             Load += formFamilyMember_Load;
             tabControl1.ResumeLayout(false);

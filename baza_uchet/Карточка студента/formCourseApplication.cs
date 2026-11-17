@@ -10,6 +10,7 @@ namespace baza_uchet
         private readonly ComboBox _course = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly ComboBox _basis = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly ComboBox _status = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        private readonly Label _basisHint = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
         private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
         private readonly TabPage _contractPage = new("Договор");
         private readonly CourseContractFields _contractFields = new();
@@ -19,8 +20,8 @@ namespace baza_uchet
         {
             _studentId = studentId;
             _applicationId = applicationId;
-            Text = applicationId is int id ? $"Заявление № {id}" : "Новое заявление";
-            StartPosition = FormStartPosition.CenterParent;
+            Text = applicationId.HasValue ? "Заявление на подготовительные курсы" : "Новое заявление";
+            StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(650, 535);
             MinimumSize = new Size(520, 420);
             Padding = new Padding(12);
@@ -41,14 +42,16 @@ namespace baza_uchet
             AddField(fields, "Основание", _basis);
             AddField(fields, "Статус", _status);
 
-            var details = new TabPage("Заявление");
+            var details = new TabPage("Основное") { BackColor = Color.White };
+            _basisHint.ForeColor = GridStyle.HeaderText;
             details.Controls.Add(fields);
+            details.Controls.Add(_basisHint);
             _tabs.TabPages.Add(details);
             _contractPage.Controls.Add(_contractFields);
             _basis.SelectedIndex = 1;
 
-            var save = new Button { Text = "Сохранить", AutoSize = true };
-            GridStyle.ApplyAccentButton(save);
+            var save = new Button { Text = "Сохранить заявление", AutoSize = true };
+            GridStyle.ApplyAccentButton(save, GridStyle.ApplicationAccent);
             save.Click += SaveApplication;
             AcceptButton = save;
             var cancel = new Button { Text = "Отмена", AutoSize = true, DialogResult = DialogResult.Cancel };
@@ -57,6 +60,14 @@ namespace baza_uchet
             actions.Controls.AddRange(new Control[] { save, cancel });
             Controls.Add(_tabs);
             Controls.Add(actions);
+            if (!applicationId.HasValue)
+            {
+                Controls.Add(new Label
+                {
+                    Text = "Номер заявления присвоится при сохранении.", Dock = DockStyle.Top,
+                    AutoSize = true, Padding = new Padding(8, 0, 8, 8)
+                });
+            }
         }
 
         private bool IsPaid => _basis.SelectedIndex == 1;
@@ -89,7 +100,7 @@ namespace baza_uchet
             if (_applicationId.HasValue)
             {
                 using var application = new SqlCommand(@"
-                    SELECT [КурсId], [Статус], [Внебюджет] FROM dbo.[ЗаявкиНаКурсы]
+                    SELECT [КурсId], [Статус], [Внебюджет], [Номер] FROM dbo.[ЗаявкиНаКурсы]
                     WHERE ID = @id AND [СтудентId] = @student", connection);
                 application.Parameters.Add("@id", SqlDbType.Int).Value = _applicationId.Value;
                 application.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
@@ -102,6 +113,7 @@ namespace baza_uchet
                 selectedCourse = reader.GetInt32(0);
                 _status.SelectedItem = reader.GetString(1);
                 _basis.SelectedIndex = reader.GetBoolean(2) ? 1 : 0;
+                Text = $"Заявление {reader.GetString(3)}";
             }
 
             using (var courses = new SqlCommand(
@@ -274,6 +286,10 @@ namespace baza_uchet
 
         private void ShowContractPage()
         {
+            _basisHint.Text = IsPaid
+                ? "Данные об оплате и заказчике указываются на вкладке «Договор»."
+                : "Для бюджетного заявления договор не заполняется.";
+            _basisHint.BackColor = IsPaid ? GridStyle.ContractBack : Color.FromArgb(237, 240, 243);
             if (IsPaid && !_tabs.TabPages.Contains(_contractPage))
                 _tabs.TabPages.Add(_contractPage);
             else if (!IsPaid)

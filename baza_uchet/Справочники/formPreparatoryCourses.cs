@@ -12,7 +12,7 @@ namespace baza_uchet
         public formPreparatoryCourses()
         {
             Text = "Подготовительные курсы";
-            StartPosition = FormStartPosition.CenterParent;
+            StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(680, 420);
             MinimumSize = new Size(430, 280);
             AutoScaleMode = AutoScaleMode.Font;
@@ -92,7 +92,7 @@ namespace baza_uchet
         private void OpenCourse(int? id)
         {
             using var form = new formPreparatoryCourseEditor(id);
-            if (form.ShowDialog(this) == DialogResult.OK)
+            if (FormNavigation.ShowDialog(this, form) == DialogResult.OK)
                 LoadCourses();
         }
 

@@ -15,7 +15,7 @@ namespace baza_uchet
         {
             _courseId = courseId;
             Text = courseId.HasValue ? "Подготовительный курс" : "Новый подготовительный курс";
-            StartPosition = FormStartPosition.CenterParent;
+            StartPosition = FormStartPosition.CenterScreen;
             ClientSize = new Size(605, 375);
             MinimumSize = new Size(620, 330);
             Padding = new Padding(12);

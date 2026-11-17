@@ -32,7 +32,7 @@ namespace baza_uchet
         private void btnPickAddress_Click(object sender, EventArgs e)
         {
             using var dialog = new formKladrPicker();
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            if (FormNavigation.ShowDialog(this, dialog) != DialogResult.OK) return;
 
             txtRegion.Text = dialog.SelectedRegion;
             txtCity.Text = dialog.SelectedCity;
@@ -51,7 +51,7 @@ namespace baza_uchet
         private void btnPickAddressFact_Click(object sender, EventArgs e)
         {
             using var dialog = new formKladrPicker();
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            if (FormNavigation.ShowDialog(this, dialog) != DialogResult.OK) return;
 
             txtRegionFact.Text = dialog.SelectedRegion;
             txtCityFact.Text = dialog.SelectedCity;
@@ -162,7 +162,7 @@ namespace baza_uchet
         private void OpenFamilyMember(int? familyMemberId)
         {
             using var form = new formFamilyMember(_studentId!.Value, familyMemberId);
-            if (form.ShowDialog(this) == DialogResult.OK)
+            if (FormNavigation.ShowDialog(this, form) == DialogResult.OK)
             {
                 LoadFamily();
             }
@@ -253,10 +253,10 @@ namespace baza_uchet
                     _ => groupApplicant
                 };
 
-                if (status == "Проверен")
+                if (GridStyle.StatusColors(status) is { } colors)
                 {
-                    item.SubItems[3].BackColor = Color.FromArgb(200, 230, 200);
-                    item.SubItems[3].ForeColor = Color.FromArgb(20, 90, 20);
+                    item.SubItems[3].BackColor = colors.Background;
+                    item.SubItems[3].ForeColor = colors.Text;
                 }
 
                 lvDocuments.Items.Add(item);
@@ -318,7 +318,7 @@ namespace baza_uchet
         private void OpenDocumentDetail(int? groupId, int? documentId)
         {
             using var form = new formDocumentDetail(_studentId!.Value, groupId, documentId);
-            if (form.ShowDialog(this) == DialogResult.OK)
+            if (FormNavigation.ShowDialog(this, form) == DialogResult.OK)
             {
                 LoadDocuments();
             }

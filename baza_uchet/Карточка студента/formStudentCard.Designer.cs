@@ -1130,8 +1130,8 @@
             Controls.Add(btnBackCard);
             Controls.Add(tabControl1);
             Name = "formStudentCard";
+            StartPosition = FormStartPosition.CenterScreen;
             Text = "Карточка";
-            WindowState = FormWindowState.Maximized;
             Shown += formStudentCard_Load;
             tabControl1.ResumeLayout(false);
             tabPage1.ResumeLayout(false);

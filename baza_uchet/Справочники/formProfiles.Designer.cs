@@ -160,7 +160,6 @@ namespace baza_uchet
             Name = "formProfiles";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Профили";
-            WindowState = FormWindowState.Maximized;
             Load += formProfiles_Load;
             ((System.ComponentModel.ISupportInitialize)dgvProfiles).EndInit();
             ResumeLayout(false);

@@ -232,7 +232,7 @@ namespace baza_uchet
             MaximizeBox = false;
             MinimizeBox = false;
             Name = "formDocumentDetail";
-            StartPosition = FormStartPosition.CenterParent;
+            StartPosition = FormStartPosition.CenterScreen;
             Text = "Документ";
             Load += formDocumentDetail_Load;
             ResumeLayout(false);

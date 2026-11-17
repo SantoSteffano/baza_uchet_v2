@@ -147,7 +147,6 @@ namespace baza_uchet
             Name = "formDirections";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Добавление направления";
-            WindowState = FormWindowState.Maximized;
             Load += formDirections_Load;
             ((System.ComponentModel.ISupportInitialize)dgvDirections).EndInit();
             ResumeLayout(false);

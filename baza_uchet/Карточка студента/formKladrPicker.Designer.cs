@@ -124,7 +124,7 @@ namespace baza_uchet
             MaximizeBox = false;
             MinimizeBox = false;
             Name = "formKladrPicker";
-            StartPosition = FormStartPosition.CenterParent;
+            StartPosition = FormStartPosition.CenterScreen;
             Text = "Выбор адреса по КЛАДР";
             Load += formKladrPicker_Load;
             ResumeLayout(false);

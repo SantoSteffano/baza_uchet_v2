@@ -7,6 +7,10 @@ namespace baza_uchet
     {
         private readonly DataGridView _courseApplications = new();
         private readonly DataGridView _examScores = new();
+        private readonly GroupBox _examPanel = new()
+        {
+            Text = "Вступительные испытания", Dock = DockStyle.Fill, Padding = new Padding(10)
+        };
         private readonly Button _editCourseApplication = new() { Text = "Открыть", AutoSize = true, Enabled = false };
         private readonly Button _saveExamScores = new() { Text = "Сохранить баллы", AutoSize = true, Enabled = false };
         private readonly Label _examMessage = new() { Dock = DockStyle.Top, AutoSize = true };
@@ -15,16 +19,21 @@ namespace baza_uchet
 
         private void InitializeCourseApplications()
         {
-            GridStyle.ApplyGrid(_courseApplications);
+            GridStyle.ApplyApplicationGrid(_courseApplications);
             _courseApplications.Dock = DockStyle.Fill;
             _courseApplications.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
-                { Name = "ID", HeaderText = "Номер", FillWeight = 18 });
+                { Name = "ID", Visible = false });
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
-                { HeaderText = "Дата", DefaultCellStyle = new DataGridViewCellStyle { Format = "dd.MM.yyyy" }, FillWeight = 25 });
+                { Name = "Number", HeaderText = "№ заявления", MinimumWidth = 160, FillWeight = 55 });
+            _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
+                { HeaderText = "Дата", DefaultCellStyle = new DataGridViewCellStyle { Format = "dd.MM.yyyy" }, MinimumWidth = 88, FillWeight = 28 });
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Направление", FillWeight = 100 });
-            _courseApplications.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Основание", FillWeight = 30 });
-            _courseApplications.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Статус", FillWeight = 35 });
+            _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
+                { Name = "Basis", HeaderText = "Основание", MinimumWidth = 92, FillWeight = 30 });
+            _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
+                { Name = "Status", HeaderText = "Статус", MinimumWidth = 115, FillWeight = 38 });
+            _courseApplications.CellFormatting += FormatApplicationCell;
             _courseApplications.CurrentCellChanged += (_, _) =>
             {
                 _editCourseApplication.Enabled = SelectedCourseApplicationId.HasValue;
@@ -38,30 +47,40 @@ namespace baza_uchet
             };
 
             var add = new Button { Text = "Добавить заявление", AutoSize = true };
-            GridStyle.ApplyAccentButton(add);
+            GridStyle.ApplyAccentButton(add, GridStyle.ApplicationAccent);
             add.Click += (_, _) => OpenCourseApplication();
             _editCourseApplication.Click += (_, _) =>
             {
                 if (SelectedCourseApplicationId is int applicationId)
                     OpenCourseApplication(applicationId);
             };
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true };
+            var actions = new FlowLayoutPanel
+                { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 3, 0, 5) };
             actions.Controls.AddRange(new Control[] { add, _editCourseApplication });
+            var heading = new Label
+            {
+                Text = "Заявления на подготовительные курсы", Dock = DockStyle.Top, AutoSize = true,
+                Font = new Font(Font, FontStyle.Bold)
+            };
 
-            GridStyle.ApplyGrid(_examScores);
+            GridStyle.ApplyApplicationGrid(_examScores);
             _examScores.Dock = DockStyle.Fill;
             _examScores.ReadOnly = false;
+            _examScores.EditMode = DataGridViewEditMode.EditOnEnter;
             _examScores.Columns.Add(new DataGridViewTextBoxColumn { Name = "SubjectId", Visible = false, ReadOnly = true });
             _examScores.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Предмет", ReadOnly = true, FillWeight = 75 });
             _examScores.Columns.Add(new DataGridViewTextBoxColumn
                 { Name = "Score", HeaderText = "Балл", FillWeight = 25, SortMode = DataGridViewColumnSortMode.NotSortable });
+            _examScores.Columns["Score"].DefaultCellStyle.BackColor = Color.FromArgb(241, 250, 245);
+            GridStyle.ApplyAccentButton(_saveExamScores, GridStyle.ApplicationAccent);
             _saveExamScores.Click += SaveExamScores;
-            var examActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true };
+            var examActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(0, 4, 0, 0) };
             examActions.Controls.Add(_saveExamScores);
-            var exam = new GroupBox { Text = "Вступительные испытания", Dock = DockStyle.Fill, Padding = new Padding(8) };
-            exam.Controls.Add(_examScores);
-            exam.Controls.Add(examActions);
-            exam.Controls.Add(_examMessage);
+            _examPanel.BackColor = GridStyle.ExamBack;
+            _examMessage.Padding = new Padding(0, 0, 0, 5);
+            _examPanel.Controls.Add(_examScores);
+            _examPanel.Controls.Add(examActions);
+            _examPanel.Controls.Add(_examMessage);
 
             var panels = new SplitContainer
             {
@@ -74,7 +93,8 @@ namespace baza_uchet
             };
             panels.Panel1.Controls.Add(_courseApplications);
             panels.Panel1.Controls.Add(actions);
-            panels.Panel2.Controls.Add(exam);
+            panels.Panel1.Controls.Add(heading);
+            panels.Panel2.Controls.Add(_examPanel);
             tabPage4.Padding = new Padding(10);
             tabPage4.Controls.Add(panels);
             tabControl1.Selected += (_, e) =>
@@ -87,6 +107,23 @@ namespace baza_uchet
         private int? SelectedCourseApplicationId =>
             _courseApplications.CurrentRow?.Cells["ID"].Value is int id ? id : null;
 
+        private void FormatApplicationCell(object? sender, DataGridViewCellFormattingEventArgs e)
+        {
+            string column = _courseApplications.Columns[e.ColumnIndex].Name;
+            (Color Background, Color Text)? colors = column switch
+            {
+                "Status" => GridStyle.StatusColors(e.Value as string),
+                "Basis" when e.Value as string == "Внебюджет" =>
+                    (GridStyle.ContractBack, Color.FromArgb(75, 50, 99)),
+                _ => null
+            };
+            if (colors is { } palette && e.CellStyle is { } style)
+            {
+                style.BackColor = style.SelectionBackColor = palette.Background;
+                style.ForeColor = style.SelectionForeColor = palette.Text;
+            }
+        }
+
         private void OpenCourseApplication(int? applicationId = null)
         {
             if (_studentId is not int studentId)
@@ -96,7 +133,7 @@ namespace baza_uchet
             }
 
             using var editor = new formCourseApplication(studentId, applicationId);
-            if (editor.ShowDialog(this) == DialogResult.OK)
+            if (FormNavigation.ShowDialog(this, editor) == DialogResult.OK)
                 LoadCourseApplications(applicationId);
         }
 
@@ -111,11 +148,11 @@ namespace baza_uchet
 
                 using var connection = new SqlConnection(DbConfig.ConnectionString);
                 using var command = new SqlCommand(@"
-                    SELECT з.ID, з.[ДатаСоздания], к.[Название], з.[Внебюджет], з.[Статус]
+                    SELECT з.ID, з.[Номер], з.[ДатаСоздания], к.[Название], з.[Внебюджет], з.[Статус]
                     FROM dbo.[ЗаявкиНаКурсы] з
                     JOIN dbo.[ПодготовительныеКурсы] к ON к.ID = з.[КурсId]
                     WHERE з.[СтудентId] = @student
-                    ORDER BY з.ID DESC", connection);
+                    ORDER BY з.[ДатаСоздания] DESC, з.ID DESC", connection);
                 command.Parameters.Add("@student", SqlDbType.Int).Value = studentId;
                 connection.Open();
                 using var reader = command.ExecuteReader();
@@ -123,13 +160,13 @@ namespace baza_uchet
                 while (reader.Read())
                 {
                     int id = reader.GetInt32(0);
-                    int row = _courseApplications.Rows.Add(id, reader.GetDateTime(1), reader.GetString(2),
-                        reader.GetBoolean(3) ? "Внебюджет" : "Бюджет", reader.GetString(4));
+                    int row = _courseApplications.Rows.Add(id, reader.GetString(1), reader.GetDateTime(2), reader.GetString(3),
+                        reader.GetBoolean(4) ? "Внебюджет" : "Бюджет", reader.GetString(5));
                     if (id == preferredApplicationId)
                         activeRow = row;
                 }
                 if (_courseApplications.Rows.Count > 0)
-                    _courseApplications.CurrentCell = _courseApplications.Rows[activeRow].Cells[0];
+                    _courseApplications.CurrentCell = _courseApplications.Rows[activeRow].Cells["Number"];
             }
             catch (SqlException exception) when (exception.Number is 207 or 208)
             {
@@ -151,9 +188,12 @@ namespace baza_uchet
             _examScores.Rows.Clear();
             _examCourseId = null;
             _saveExamScores.Enabled = false;
+            _examPanel.Text = "Вступительные испытания";
             _examMessage.Text = "Выберите заявление.";
             if (SelectedCourseApplicationId is not int applicationId || _studentId is not int studentId)
                 return;
+
+            _examPanel.Text = $"Вступительные испытания   ·   {_courseApplications.CurrentRow?.Cells["Number"].Value}";
 
             try
             {

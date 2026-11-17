@@ -88,7 +88,6 @@ namespace baza_uchet
             Name = "formLanguages";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Языки изучения";
-            WindowState = FormWindowState.Maximized;
             Load += formLanguages_Load;
             ((System.ComponentModel.ISupportInitialize)dgvLanguages).EndInit();
             ResumeLayout(false);

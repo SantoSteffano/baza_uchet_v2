@@ -12,10 +12,10 @@ namespace baza_uchet
             // see https://aka.ms/applicationconfiguration.
             ApplicationConfiguration.Initialize();
 
-            using var auth = new formAuth();
-            if (auth.ShowDialog() != DialogResult.OK)
+            using (var auth = new formAuth())
             {
-                return;
+                if (auth.ShowDialog() != DialogResult.OK)
+                    return;
             }
 
             Application.Run(new formMain());

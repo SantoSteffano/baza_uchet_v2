@@ -101,7 +101,6 @@ namespace baza_uchet
             Name = "formAdmissionYears";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Годы набора";
-            WindowState = FormWindowState.Maximized;
             Load += formAdmissionYears_Load;
             ((System.ComponentModel.ISupportInitialize)dgvYears).EndInit();
             ResumeLayout(false);

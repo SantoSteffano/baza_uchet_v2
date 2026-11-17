@@ -88,7 +88,6 @@ namespace baza_uchet
             Name = "formDepartments";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Подразделения";
-            WindowState = FormWindowState.Maximized;
             Load += formDepartments_Load;
             ((System.ComponentModel.ISupportInitialize)dgvDepartments).EndInit();
             ResumeLayout(false);

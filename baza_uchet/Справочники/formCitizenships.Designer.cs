@@ -88,7 +88,6 @@ namespace baza_uchet
             Name = "formCitizenships";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Гражданство";
-            WindowState = FormWindowState.Maximized;
             Load += formCitizenships_Load;
             ((System.ComponentModel.ISupportInitialize)dgvCitizenships).EndInit();
             ResumeLayout(false);

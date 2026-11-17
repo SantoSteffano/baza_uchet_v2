@@ -71,7 +71,7 @@ namespace baza_uchet
         private void btnPickAddress_Click(object sender, EventArgs e)
         {
             using var dialog = new formKladrPicker();
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            if (FormNavigation.ShowDialog(this, dialog) != DialogResult.OK) return;
 
             txtRegion.Text = dialog.SelectedRegion;
             txtCity.Text = dialog.SelectedCity;
@@ -90,7 +90,7 @@ namespace baza_uchet
         private void btnPickAddressFact_Click(object sender, EventArgs e)
         {
             using var dialog = new formKladrPicker();
-            if (dialog.ShowDialog(this) != DialogResult.OK) return;
+            if (FormNavigation.ShowDialog(this, dialog) != DialogResult.OK) return;
 
             txtRegionFact.Text = dialog.SelectedRegion;
             txtCityFact.Text = dialog.SelectedCity;

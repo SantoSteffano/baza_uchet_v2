@@ -198,7 +198,6 @@
             Name = "formMain";
             StartPosition = FormStartPosition.CenterScreen;
             Text = "Список студентов";
-            WindowState = FormWindowState.Maximized;
             Shown += formMain_Load;
             ((System.ComponentModel.ISupportInitialize)dataGridView1).EndInit();
             menuStrip1.ResumeLayout(false);
