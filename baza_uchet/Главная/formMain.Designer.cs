@@ -42,7 +42,6 @@
             гражданствоToolStripMenuItem1 = new ToolStripMenuItem();
             документыToolStripMenuItem1 = new ToolStripMenuItem();
             годыНабораToolStripMenuItem1 = new ToolStripMenuItem();
-            подготовительныеКурсыToolStripMenuItem = new ToolStripMenuItem();
             предметыToolStripMenuItem = new ToolStripMenuItem();
             сметыToolStripMenuItem = new ToolStripMenuItem();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
@@ -111,7 +110,7 @@
             // 
             // справочникиToolStripMenuItem
             // 
-            справочникиToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { подразделенияToolStripMenuItem1, направленияToolStripMenuItem1, профилиToolStripMenuItem1, языкиИзученияToolStripMenuItem1, гражданствоToolStripMenuItem1, документыToolStripMenuItem1, годыНабораToolStripMenuItem1, подготовительныеКурсыToolStripMenuItem, предметыToolStripMenuItem, сметыToolStripMenuItem });
+            справочникиToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { подразделенияToolStripMenuItem1, направленияToolStripMenuItem1, профилиToolStripMenuItem1, языкиИзученияToolStripMenuItem1, гражданствоToolStripMenuItem1, документыToolStripMenuItem1, годыНабораToolStripMenuItem1, предметыToolStripMenuItem, сметыToolStripMenuItem });
             справочникиToolStripMenuItem.Name = "справочникиToolStripMenuItem";
             справочникиToolStripMenuItem.Size = new Size(94, 20);
             справочникиToolStripMenuItem.Text = "Справочники";
@@ -165,12 +164,6 @@
             годыНабораToolStripMenuItem1.Text = "Годы набора";
             годыНабораToolStripMenuItem1.Click += годыНабораToolStripMenuItem_Click;
             //
-            // подготовительныеКурсыToolStripMenuItem
-            //
-            подготовительныеКурсыToolStripMenuItem.Name = "подготовительныеКурсыToolStripMenuItem";
-            подготовительныеКурсыToolStripMenuItem.Text = "Подготовительные курсы";
-            подготовительныеКурсыToolStripMenuItem.Click += подготовительныеКурсыToolStripMenuItem_Click;
-            //
             // предметыToolStripMenuItem
             //
             предметыToolStripMenuItem.Name = "предметыToolStripMenuItem";
@@ -222,7 +215,6 @@
         private ToolStripMenuItem гражданствоToolStripMenuItem1;
         private ToolStripMenuItem документыToolStripMenuItem1;
         private ToolStripMenuItem годыНабораToolStripMenuItem1;
-        private ToolStripMenuItem подготовительныеКурсыToolStripMenuItem;
         private ToolStripMenuItem предметыToolStripMenuItem;
         private ToolStripMenuItem сметыToolStripMenuItem;
     }

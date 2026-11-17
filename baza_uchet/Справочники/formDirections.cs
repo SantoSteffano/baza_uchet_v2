@@ -12,6 +12,13 @@ namespace baza_uchet
             GridStyle.ApplyHeaderBanner(lblHeader);
             GridStyle.ApplyGrid(dgvDirections);
             GridStyle.ApplyAccentButton(btnAddDirection);
+            dgvDirections.CurrentCellChanged += (_, _) =>
+                btnEditDirection.Enabled = dgvDirections.CurrentRow != null;
+            dgvDirections.CellDoubleClick += (_, e) =>
+            {
+                if (e.RowIndex >= 0)
+                    EditDirection();
+            };
         }
 
         private void formDirections_Load(object sender, EventArgs e)
@@ -47,18 +54,21 @@ namespace baza_uchet
             table.Rows.Add(0, "Все");
 
             using var connection = new SqlConnection(DbConfig.ConnectionString);
-            var adapter = new SqlDataAdapter("SELECT ID, Название FROM Подразделения", connection);
+            var adapter = new SqlDataAdapter("SELECT ID, Название FROM Подразделения ORDER BY Название, ID", connection);
             var departments = new DataTable();
             adapter.Fill(departments);
+            int defaultIndex = 0;
             foreach (DataRow row in departments.Rows)
             {
+                if (defaultIndex == 0 && IsVshte(row.Field<string>("Название")))
+                    defaultIndex = table.Rows.Count;
                 table.Rows.Add(row["ID"], row["Название"]);
             }
 
             cmbDepartmentFilter.DisplayMember = "Название";
             cmbDepartmentFilter.ValueMember = "ID";
             cmbDepartmentFilter.DataSource = table;
-            cmbDepartmentFilter.SelectedIndex = 0;
+            cmbDepartmentFilter.SelectedIndex = defaultIndex;
         }
 
         private void cmbYearFilter_SelectedIndexChanged(object sender, EventArgs e)
@@ -101,7 +111,10 @@ namespace baza_uchet
         private void btnAddDirection_Click(object sender, EventArgs e)
         {
             if (cmbYearFilter.SelectedValue is not int yearId)
+            {
+                MessageBox.Show(this, "Сначала добавьте или выберите год набора.", Text);
                 return;
+            }
 
             if (cmbDepartmentFilter.SelectedValue is not int departmentId || departmentId == 0)
             {
@@ -109,22 +122,25 @@ namespace baza_uchet
                 return;
             }
 
-            string name = Microsoft.VisualBasic.Interaction.InputBox(
-                "Название направления:", "Добавление направления", "");
+            using var editor = new formDirectionEditor(null, departmentId, yearId, IsVshte(cmbDepartmentFilter.Text));
+            if (FormNavigation.ShowDialog(this, editor) == DialogResult.OK)
+                LoadDirections();
+        }
 
-            if (string.IsNullOrWhiteSpace(name))
+        private void btnEditDirection_Click(object sender, EventArgs e) => EditDirection();
+
+        private void EditDirection()
+        {
+            if (dgvDirections.CurrentRow is not { } row || row.Cells["ID"].Value is not int id)
                 return;
 
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            connection.Open();
-            var command = new SqlCommand("INSERT INTO [Программы обучения] (Название, ПодразделениеId, ГодНабораId) VALUES (@name, @departmentId, @yearId)", connection);
-            command.Parameters.AddWithValue("@name", name);
-            command.Parameters.AddWithValue("@departmentId", departmentId);
-            command.Parameters.AddWithValue("@yearId", yearId);
-            command.ExecuteNonQuery();
-
-            LoadDirections();
+            using var editor = new formDirectionEditor(id, 0, 0, IsVshte(row.Cells["Подразделение"].Value as string));
+            if (FormNavigation.ShowDialog(this, editor) == DialogResult.OK)
+                LoadDirections();
         }
+
+        private static bool IsVshte(string? name) =>
+            string.Equals(name?.Trim(), "ВШТЭ", StringComparison.OrdinalIgnoreCase);
 
         private void btnDeleteDirection_Click(object sender, EventArgs e)
         {
@@ -147,9 +163,13 @@ namespace baza_uchet
 
                 LoadDirections();
             }
+            catch (SqlException error) when (error.Number == 547)
+            {
+                MessageBox.Show(this, "Направление используется в заявлениях, карточках или профилях.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
             catch (SqlException)
             {
-                MessageBox.Show(this, "Нельзя удалить — есть студенты или профили, привязанные к этому направлению.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "Не удалось удалить направление.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

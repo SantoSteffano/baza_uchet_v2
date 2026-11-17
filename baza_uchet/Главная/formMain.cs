@@ -82,12 +82,6 @@ namespace baza_uchet
             LoadStudents();
         }
 
-        private void подготовительныеКурсыToolStripMenuItem_Click(object? sender, EventArgs e)
-        {
-            using var form = new formPreparatoryCourses();
-            FormNavigation.ShowDialog(this, form);
-        }
-
         private void предметыToolStripMenuItem_Click(object? sender, EventArgs e)
         {
             using var form = new formCourseLookup(CourseLookup.Subjects);

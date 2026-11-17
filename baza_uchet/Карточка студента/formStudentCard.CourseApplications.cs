@@ -15,7 +15,7 @@ namespace baza_uchet
         private readonly Button _saveExamScores = new() { Text = "Сохранить баллы", AutoSize = true, Enabled = false };
         private readonly Label _examMessage = new() { Dock = DockStyle.Top, AutoSize = true };
         private bool _loadingCourseApplications;
-        private int? _examCourseId;
+        private int? _examDirectionId;
 
         private void InitializeCourseApplications()
         {
@@ -150,7 +150,7 @@ namespace baza_uchet
                 using var command = new SqlCommand(@"
                     SELECT з.ID, з.[Номер], з.[ДатаСоздания], к.[Название], з.[Внебюджет], з.[Статус]
                     FROM dbo.[ЗаявкиНаКурсы] з
-                    JOIN dbo.[ПодготовительныеКурсы] к ON к.ID = з.[КурсId]
+                    JOIN dbo.[Программы обучения] к ON к.ID = з.[НаправлениеId]
                     WHERE з.[СтудентId] = @student
                     ORDER BY з.[ДатаСоздания] DESC, з.ID DESC", connection);
                 command.Parameters.Add("@student", SqlDbType.Int).Value = studentId;
@@ -186,7 +186,7 @@ namespace baza_uchet
         private void LoadExamScores()
         {
             _examScores.Rows.Clear();
-            _examCourseId = null;
+            _examDirectionId = null;
             _saveExamScores.Enabled = false;
             _examPanel.Text = "Вступительные испытания";
             _examMessage.Text = "Выберите заявление.";
@@ -199,9 +199,9 @@ namespace baza_uchet
             {
                 using var connection = new SqlConnection(DbConfig.ConnectionString);
                 using var command = new SqlCommand(@"
-                    SELECT з.[КурсId], п.ID, п.[Название], б.[Балл]
+                    SELECT з.[НаправлениеId], п.ID, п.[Название], б.[Балл]
                     FROM dbo.[ЗаявкиНаКурсы] з
-                    JOIN dbo.[ПредметыКурсов] пк ON пк.[КурсId] = з.[КурсId]
+                    JOIN dbo.[ПредметыНаправлений] пк ON пк.[НаправлениеId] = з.[НаправлениеId]
                     JOIN dbo.[Предметы] п ON п.ID = пк.[ПредметId]
                     LEFT JOIN dbo.[БаллыИспытаний] б ON б.[ЗаявкаId] = з.ID AND б.[ПредметId] = п.ID
                     WHERE з.ID = @id AND з.[СтудентId] = @student
@@ -212,14 +212,14 @@ namespace baza_uchet
                 using var reader = command.ExecuteReader();
                 while (reader.Read())
                 {
-                    _examCourseId = reader.GetInt32(0);
+                    _examDirectionId = reader.GetInt32(0);
                     _examScores.Rows.Add(reader.GetInt32(1), reader.GetString(2),
                         reader.IsDBNull(3) ? null : reader.GetByte(3).ToString());
                 }
-                _saveExamScores.Enabled = _examCourseId.HasValue;
-                _examMessage.Text = _examCourseId.HasValue
+                _saveExamScores.Enabled = _examDirectionId.HasValue;
+                _examMessage.Text = _examDirectionId.HasValue
                     ? "Введите балл от 0 до 100 или оставьте ячейку пустой."
-                    : "Добавьте предметы в справочнике подготовительных курсов.";
+                    : "Добавьте предметы в справочнике «Направления».";
             }
             catch (SqlException)
             {
@@ -230,7 +230,7 @@ namespace baza_uchet
         private void SaveExamScores(object? sender, EventArgs e)
         {
             if (_studentId is not int studentId || SelectedCourseApplicationId is not int applicationId ||
-                _examCourseId is not int courseId || !_examScores.EndEdit())
+                _examDirectionId is not int directionId || !_examScores.EndEdit())
                 return;
 
             var scores = new List<(int Subject, byte Score)>();
@@ -256,21 +256,21 @@ namespace baza_uchet
                 using var clear = new SqlCommand(@"
                     IF NOT EXISTS (
                         SELECT 1 FROM dbo.[ЗаявкиНаКурсы] WITH (UPDLOCK, HOLDLOCK)
-                        WHERE ID = @id AND [СтудентId] = @student AND [КурсId] = @course
+                        WHERE ID = @id AND [СтудентId] = @student AND [НаправлениеId] = @direction
                     )
                         THROW 50010, N'Заявление изменилось.', 1;
                     DELETE FROM dbo.[БаллыИспытаний] WHERE [ЗаявкаId] = @id;",
                     connection, transaction);
                 clear.Parameters.Add("@id", SqlDbType.Int).Value = applicationId;
                 clear.Parameters.Add("@student", SqlDbType.Int).Value = studentId;
-                clear.Parameters.Add("@course", SqlDbType.Int).Value = courseId;
+                clear.Parameters.Add("@direction", SqlDbType.Int).Value = directionId;
                 clear.ExecuteNonQuery();
 
                 using var insert = new SqlCommand(@"
-                    INSERT INTO dbo.[БаллыИспытаний] ([ЗаявкаId], [КурсId], [ПредметId], [Балл])
-                    VALUES (@id, @course, @subject, @score);", connection, transaction);
+                    INSERT INTO dbo.[БаллыИспытаний] ([ЗаявкаId], [НаправлениеId], [ПредметId], [Балл])
+                    VALUES (@id, @direction, @subject, @score);", connection, transaction);
                 insert.Parameters.Add("@id", SqlDbType.Int).Value = applicationId;
-                insert.Parameters.Add("@course", SqlDbType.Int).Value = courseId;
+                insert.Parameters.Add("@direction", SqlDbType.Int).Value = directionId;
                 var subjectParam = insert.Parameters.Add("@subject", SqlDbType.Int);
                 var scoreParam = insert.Parameters.Add("@score", SqlDbType.TinyInt);
                 foreach (var (subject, score) in scores)
@@ -285,7 +285,7 @@ namespace baza_uchet
             }
             catch (SqlException exception) when (exception.Number is 547 or 50010)
             {
-                ApplicationsNotice("Заявление или состав курса изменились. Откройте заявление заново.");
+                ApplicationsNotice("Заявление или состав предметов направления изменились. Откройте заявление заново.");
             }
             catch (SqlException)
             {

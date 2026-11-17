@@ -35,6 +35,7 @@ namespace baza_uchet
             cmbDepartmentFilter = new ComboBox();
             dgvDirections = new DataGridView();
             btnAddDirection = new Button();
+            btnEditDirection = new Button();
             btnDeleteDirection = new Button();
             btnBackDirection = new Button();
             ((System.ComponentModel.ISupportInitialize)dgvDirections).BeginInit();
@@ -108,13 +109,25 @@ namespace baza_uchet
             btnAddDirection.UseVisualStyleBackColor = true;
             btnAddDirection.Click += btnAddDirection_Click;
             //
+            // btnEditDirection
+            //
+            btnEditDirection.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
+            btnEditDirection.Location = new Point(129, 358);
+            btnEditDirection.Name = "btnEditDirection";
+            btnEditDirection.Size = new Size(111, 40);
+            btnEditDirection.TabIndex = 3;
+            btnEditDirection.Text = "Открыть";
+            btnEditDirection.Enabled = false;
+            btnEditDirection.UseVisualStyleBackColor = true;
+            btnEditDirection.Click += btnEditDirection_Click;
+            //
             // btnDeleteDirection
             //
             btnDeleteDirection.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnDeleteDirection.Location = new Point(129, 358);
+            btnDeleteDirection.Location = new Point(246, 358);
             btnDeleteDirection.Name = "btnDeleteDirection";
             btnDeleteDirection.Size = new Size(111, 40);
-            btnDeleteDirection.TabIndex = 3;
+            btnDeleteDirection.TabIndex = 4;
             btnDeleteDirection.Text = "Удалить";
             btnDeleteDirection.UseVisualStyleBackColor = true;
             btnDeleteDirection.Click += btnDeleteDirection_Click;
@@ -125,7 +138,7 @@ namespace baza_uchet
             btnBackDirection.Location = new Point(677, 358);
             btnBackDirection.Name = "btnBackDirection";
             btnBackDirection.Size = new Size(111, 40);
-            btnBackDirection.TabIndex = 4;
+            btnBackDirection.TabIndex = 5;
             btnBackDirection.Text = "Назад";
             btnBackDirection.UseVisualStyleBackColor = true;
             btnBackDirection.Click += btnBackDirection_Click;
@@ -137,6 +150,7 @@ namespace baza_uchet
             ClientSize = new Size(800, 410);
             Controls.Add(btnBackDirection);
             Controls.Add(btnDeleteDirection);
+            Controls.Add(btnEditDirection);
             Controls.Add(btnAddDirection);
             Controls.Add(dgvDirections);
             Controls.Add(cmbDepartmentFilter);
@@ -146,7 +160,7 @@ namespace baza_uchet
             Controls.Add(lblHeader);
             Name = "formDirections";
             StartPosition = FormStartPosition.CenterScreen;
-            Text = "Добавление направления";
+            Text = "Направления";
             Load += formDirections_Load;
             ((System.ComponentModel.ISupportInitialize)dgvDirections).EndInit();
             ResumeLayout(false);
@@ -161,6 +175,7 @@ namespace baza_uchet
         private ComboBox cmbDepartmentFilter;
         private DataGridView dgvDirections;
         private Button btnAddDirection;
+        private Button btnEditDirection;
         private Button btnDeleteDirection;
         private Button btnBackDirection;
     }

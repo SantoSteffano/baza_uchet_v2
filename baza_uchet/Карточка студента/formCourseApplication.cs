@@ -7,7 +7,7 @@ namespace baza_uchet
     {
         private readonly int _studentId;
         private readonly int? _applicationId;
-        private readonly ComboBox _course = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        private readonly ComboBox _direction = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly ComboBox _basis = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly ComboBox _status = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly Label _basisHint = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
@@ -38,7 +38,7 @@ namespace baza_uchet
             };
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
             fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            AddField(fields, "Направление", _course);
+            AddField(fields, "Направление", _direction);
             AddField(fields, "Основание", _basis);
             AddField(fields, "Статус", _status);
 
@@ -96,11 +96,11 @@ namespace baza_uchet
 
         private bool LoadApplication(SqlConnection connection)
         {
-            int? selectedCourse = null;
+            int? selectedDirection = null;
             if (_applicationId.HasValue)
             {
                 using var application = new SqlCommand(@"
-                    SELECT [КурсId], [Статус], [Внебюджет], [Номер] FROM dbo.[ЗаявкиНаКурсы]
+                    SELECT [НаправлениеId], [Статус], [Внебюджет], [Номер] FROM dbo.[ЗаявкиНаКурсы]
                     WHERE ID = @id AND [СтудентId] = @student", connection);
                 application.Parameters.Add("@id", SqlDbType.Int).Value = _applicationId.Value;
                 application.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
@@ -110,27 +110,33 @@ namespace baza_uchet
                     Notice("Заявление больше недоступно.");
                     return false;
                 }
-                selectedCourse = reader.GetInt32(0);
+                selectedDirection = reader.GetInt32(0);
                 _status.SelectedItem = reader.GetString(1);
                 _basis.SelectedIndex = reader.GetBoolean(2) ? 1 : 0;
                 Text = $"Заявление {reader.GetString(3)}";
             }
 
-            using (var courses = new SqlCommand(
-                "SELECT ID, [Название] FROM dbo.[ПодготовительныеКурсы] ORDER BY [Название], ID", connection))
-            using (var reader = courses.ExecuteReader())
+            using (var directions = new SqlCommand(@"
+                SELECT н.ID, CONCAT(н.[Название], N' — ', г.[Год])
+                FROM dbo.[Программы обучения] н
+                JOIN dbo.[Подразделения] п ON п.ID = н.[ПодразделениеId]
+                JOIN dbo.[ГодыНабора] г ON г.ID = н.[ГодНабораId]
+                WHERE п.[Название] = N'ВШТЭ' OR н.ID = @selected
+                ORDER BY г.[Год] DESC, н.[Название], н.ID", connection))
             {
+                directions.Parameters.Add("@selected", SqlDbType.Int).Value = (object?)selectedDirection ?? DBNull.Value;
+                using var reader = directions.ExecuteReader();
                 while (reader.Read())
                 {
                     var item = new CourseLookupItem(reader.GetInt32(0), reader.GetString(1));
-                    _course.Items.Add(item);
-                    if (item.Id == selectedCourse)
-                        _course.SelectedItem = item;
+                    _direction.Items.Add(item);
+                    if (item.Id == selectedDirection)
+                        _direction.SelectedItem = item;
                 }
             }
-            if (_course.Items.Count == 0)
+            if (_direction.Items.Count == 0)
             {
-                Notice("Добавьте направление в справочник «Подготовительные курсы».");
+                Notice("Добавьте направление для подразделения «ВШТЭ» в справочник «Направления».");
                 return false;
             }
 
@@ -187,7 +193,7 @@ namespace baza_uchet
 
         private void SaveApplication(object? sender, EventArgs e)
         {
-            if (_course.SelectedItem is not CourseLookupItem course || _status.SelectedItem is not string status)
+            if (_direction.SelectedItem is not CourseLookupItem direction || _status.SelectedItem is not string status)
             {
                 Notice("Выберите одно направление и статус заявления.");
                 return;
@@ -208,15 +214,15 @@ namespace baza_uchet
 
                 using var application = new SqlCommand(_applicationId.HasValue ? @"
                     UPDATE dbo.[ЗаявкиНаКурсы]
-                    SET [КурсId] = @course, [Статус] = @status, [Внебюджет] = @paid
+                    SET [НаправлениеId] = @direction, [Статус] = @status, [Внебюджет] = @paid
                     OUTPUT INSERTED.ID
                     WHERE ID = @id AND [СтудентId] = @student;" : @"
-                    INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [КурсId], [Статус], [Внебюджет])
-                    OUTPUT INSERTED.ID VALUES (@student, @course, @status, @paid);", connection, transaction);
+                    INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [НаправлениеId], [Статус], [Внебюджет])
+                    OUTPUT INSERTED.ID VALUES (@student, @direction, @status, @paid);", connection, transaction);
                 if (_applicationId is int id)
                     application.Parameters.Add("@id", SqlDbType.Int).Value = id;
                 application.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
-                application.Parameters.Add("@course", SqlDbType.Int).Value = course.Id;
+                application.Parameters.Add("@direction", SqlDbType.Int).Value = direction.Id;
                 application.Parameters.Add("@status", SqlDbType.NVarChar, 20).Value = status;
                 application.Parameters.Add("@paid", SqlDbType.Bit).Value = IsPaid;
                 if (application.ExecuteScalar() is not int applicationId)

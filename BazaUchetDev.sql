@@ -239,82 +239,19 @@ BEGIN TRY
         OR OBJECT_ID(N'dbo.ВидыДокументов', N'U') IS NULL
         THROW 50002, N'Выбранная база не соответствует исходной схеме проекта.', 1;
 
-    DECLARE @CourseTableCount int = (
-        SELECT COUNT(*)
-        FROM sys.tables
-        WHERE schema_id = SCHEMA_ID(N'dbo')
-            AND name IN (N'ПодготовительныеКурсы', N'ЗаявкиНаКурсы')
+    DECLARE @LegacyCourses bit = IIF(OBJECT_ID(N'dbo.ПодготовительныеКурсы', N'U') IS NULL, 0, 1);
+    DECLARE @NewApplications bit = IIF(OBJECT_ID(N'dbo.ЗаявкиНаКурсы', N'U') IS NULL, 1, 0);
+    IF (@LegacyCourses = 1 AND (@NewApplications = 1 OR COL_LENGTH(N'dbo.ЗаявкиНаКурсы', N'НаправлениеId') IS NOT NULL))
+        OR (@LegacyCourses = 0 AND @NewApplications = 0 AND COL_LENGTH(N'dbo.ЗаявкиНаКурсы', N'НаправлениеId') IS NULL)
+        THROW 50003, N'Обнаружена неполная схема заявлений. Проверьте выбранную базу.', 1;
+
+    DECLARE @VshteId int = (
+        SELECT MIN(ID) FROM dbo.[Подразделения] WITH (UPDLOCK, HOLDLOCK) WHERE [Название] = N'ВШТЭ'
     );
-
-    IF @CourseTableCount = 0
+    IF @VshteId IS NULL
     BEGIN
-        CREATE TABLE dbo.[ПодготовительныеКурсы]
-        (
-            ID int IDENTITY PRIMARY KEY,
-            [Название] nvarchar(200) NOT NULL UNIQUE
-        );
-
-        CREATE TABLE dbo.[ЗаявкиНаКурсы]
-        (
-            ID int IDENTITY PRIMARY KEY,
-            [СтудентId] int NOT NULL REFERENCES dbo.[Студенты](ID),
-            [ДатаСоздания] datetime2(0) NOT NULL DEFAULT (SYSDATETIME()),
-            [Статус] nvarchar(20) NOT NULL DEFAULT (N'Новая')
-                CHECK ([Статус] IN (N'Новая', N'В обработке', N'Подтверждена'))
-        );
-
-        CREATE INDEX [IX_ЗаявкиНаКурсы_СтудентId] ON dbo.[ЗаявкиНаКурсы] ([СтудентId]);
-
-        INSERT INTO dbo.[ПодготовительныеКурсы] ([Название])
-        VALUES (N'Математика'), (N'Русский язык'), (N'Физика'), (N'Информатика'),
-            (N'Химия'), (N'Обществознание'), (N'История');
-    END
-    ELSE IF @CourseTableCount <> 2
-        THROW 50003, N'Обнаружена неполная схема модуля курсов. Проверьте выбранную базу.', 1;
-
-    IF COL_LENGTH(N'dbo.ЗаявкиНаКурсы', N'КурсId') IS NULL
-    BEGIN
-        ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD
-            [КурсId] int NULL,
-            [Внебюджет] bit NOT NULL CONSTRAINT [DF_ЗаявкиНаКурсы_Внебюджет] DEFAULT (1);
-
-        IF OBJECT_ID(N'dbo.КурсыЗаявки', N'U') IS NOT NULL
-        BEGIN
-            -- Для первого курса сохраняем старый номер заявки. Для остальных создаём новые строки.
-            EXEC sys.sp_executesql N'
-                IF EXISTS (
-                    SELECT 1 FROM dbo.[ЗаявкиНаКурсы] з
-                    WHERE NOT EXISTS (SELECT 1 FROM dbo.[КурсыЗаявки] с WHERE с.[ЗаявкаId] = з.ID)
-                )
-                    THROW 50004, N''Найдены прежние заявки без курса. Обновление отменено.'', 1;
-
-                UPDATE з SET [КурсId] = первый.[КурсId]
-                FROM dbo.[ЗаявкиНаКурсы] з
-                CROSS APPLY (
-                    SELECT MIN(с.[КурсId]) AS [КурсId]
-                    FROM dbo.[КурсыЗаявки] с
-                    WHERE с.[ЗаявкаId] = з.ID
-                ) первый;
-
-                INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [ДатаСоздания], [Статус], [КурсId])
-                SELECT з.[СтудентId], з.[ДатаСоздания], з.[Статус], с.[КурсId]
-                FROM dbo.[КурсыЗаявки] с
-                JOIN dbo.[ЗаявкиНаКурсы] з ON з.ID = с.[ЗаявкаId]
-                WHERE с.[КурсId] <> з.[КурсId];
-
-                DROP TABLE dbo.[КурсыЗаявки];';
-        END;
-
-        EXEC sys.sp_executesql N'
-            ALTER TABLE dbo.[ЗаявкиНаКурсы] ALTER COLUMN [КурсId] int NOT NULL;
-            ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD
-                CONSTRAINT [FK_ЗаявкиНаКурсы_ПодготовительныеКурсы]
-                    FOREIGN KEY ([КурсId]) REFERENCES dbo.[ПодготовительныеКурсы](ID) ON DELETE NO ACTION,
-                CONSTRAINT [UQ_ЗаявкиНаКурсы_Договор]
-                    UNIQUE (ID, [СтудентId], [Внебюджет]),
-                CONSTRAINT [UQ_ЗаявкиНаКурсы_Курс]
-                    UNIQUE (ID, [КурсId]);
-            CREATE INDEX [IX_ЗаявкиНаКурсы_КурсId] ON dbo.[ЗаявкиНаКурсы] ([КурсId]);';
+        INSERT INTO dbo.[Подразделения] ([Название]) VALUES (N'ВШТЭ');
+        SET @VshteId = CONVERT(int, SCOPE_IDENTITY());
     END;
 
     IF OBJECT_ID(N'dbo.Предметы', N'U') IS NULL
@@ -330,37 +267,207 @@ BEGIN TRY
             (N'Химия'), (N'Обществознание'), (N'История'), (N'Литература');
     END;
 
-    IF OBJECT_ID(N'dbo.ПредметыКурсов', N'U') IS NULL
+    IF OBJECT_ID(N'dbo.ПредметыНаправлений', N'U') IS NULL
     BEGIN
-        CREATE TABLE dbo.[ПредметыКурсов]
+        CREATE TABLE dbo.[ПредметыНаправлений]
         (
-            [КурсId] int NOT NULL REFERENCES dbo.[ПодготовительныеКурсы](ID) ON DELETE CASCADE,
+            [НаправлениеId] int NOT NULL REFERENCES dbo.[Программы обучения](ID) ON DELETE CASCADE,
             [ПредметId] int NOT NULL REFERENCES dbo.[Предметы](ID),
-            PRIMARY KEY ([КурсId], [ПредметId])
+            PRIMARY KEY ([НаправлениеId], [ПредметId])
         );
-
-        -- Начальные курсы названы по предмету. Иные курсы настраиваются в справочнике.
-        INSERT INTO dbo.[ПредметыКурсов] ([КурсId], [ПредметId])
-        SELECT к.ID, п.ID
-        FROM dbo.[ПодготовительныеКурсы] к
-        JOIN dbo.[Предметы] п ON п.[Название] = к.[Название];
     END;
 
-    IF OBJECT_ID(N'dbo.БаллыИспытаний', N'U') IS NULL
+    IF @LegacyCourses = 1 OR @NewApplications = 1
     BEGIN
+        DECLARE @YearId int = (
+            SELECT TOP (1) ID FROM dbo.[ГодыНабора] ORDER BY [Активен] DESC, [Год] DESC, ID
+        );
+        IF @YearId IS NULL
+        BEGIN
+            INSERT INTO dbo.[ГодыНабора] ([Год], [Активен]) VALUES (YEAR(SYSDATETIME()), 1);
+            SET @YearId = CONVERT(int, SCOPE_IDENTITY());
+        END;
+
+        CREATE TABLE #CourseDirections
+        (
+            [КурсId] int PRIMARY KEY,
+            [НаправлениеId] int NOT NULL UNIQUE
+        );
+        CREATE TABLE #CourseScores
+        (
+            [ЗаявкаId] int NOT NULL,
+            [НаправлениеId] int NOT NULL,
+            [ПредметId] int NOT NULL,
+            [Балл] tinyint NOT NULL,
+            PRIMARY KEY ([ЗаявкаId], [ПредметId])
+        );
+
+        IF @LegacyCourses = 1
+        BEGIN
+            EXEC sys.sp_executesql N'
+                INSERT INTO dbo.[Программы обучения] ([Название], [ПодразделениеId], [ГодНабораId])
+                SELECT к.[Название], @department, @year
+                FROM dbo.[ПодготовительныеКурсы] к WITH (TABLOCKX, HOLDLOCK)
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM dbo.[Программы обучения] н WITH (UPDLOCK, HOLDLOCK)
+                    WHERE н.[Название] = к.[Название] AND н.[ПодразделениеId] = @department
+                        AND н.[ГодНабораId] = @year
+                );
+
+                INSERT INTO #CourseDirections ([КурсId], [НаправлениеId])
+                SELECT к.ID, н.ID
+                FROM dbo.[ПодготовительныеКурсы] к
+                JOIN dbo.[Программы обучения] н ON н.[Название] = к.[Название]
+                    AND н.[ПодразделениеId] = @department AND н.[ГодНабораId] = @year;',
+                N'@department int, @year int', @VshteId, @YearId;
+
+            IF OBJECT_ID(N'dbo.ПредметыКурсов', N'U') IS NOT NULL
+                EXEC sys.sp_executesql N'
+                    INSERT INTO dbo.[ПредметыНаправлений] ([НаправлениеId], [ПредметId])
+                    SELECT н.[НаправлениеId], п.[ПредметId]
+                    FROM dbo.[ПредметыКурсов] п WITH (TABLOCKX, HOLDLOCK)
+                    JOIN #CourseDirections н ON н.[КурсId] = п.[КурсId]
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM dbo.[ПредметыНаправлений] нп
+                        WHERE нп.[НаправлениеId] = н.[НаправлениеId] AND нп.[ПредметId] = п.[ПредметId]
+                    );';
+            ELSE
+                EXEC sys.sp_executesql N'
+                    INSERT INTO dbo.[ПредметыНаправлений] ([НаправлениеId], [ПредметId])
+                    SELECT н.[НаправлениеId], п.ID
+                    FROM #CourseDirections н
+                    JOIN dbo.[ПодготовительныеКурсы] к ON к.ID = н.[КурсId]
+                    JOIN dbo.[Предметы] п ON п.[Название] = к.[Название]
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM dbo.[ПредметыНаправлений] нп
+                        WHERE нп.[НаправлениеId] = н.[НаправлениеId] AND нп.[ПредметId] = п.ID
+                    );';
+
+            IF OBJECT_ID(N'dbo.БаллыИспытаний', N'U') IS NOT NULL
+                EXEC sys.sp_executesql N'
+                    INSERT INTO #CourseScores ([ЗаявкаId], [НаправлениеId], [ПредметId], [Балл])
+                    SELECT б.[ЗаявкаId], н.[НаправлениеId], б.[ПредметId], б.[Балл]
+                    FROM dbo.[БаллыИспытаний] б WITH (TABLOCKX, HOLDLOCK)
+                    LEFT JOIN #CourseDirections н ON н.[КурсId] = б.[КурсId];';
+
+            ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD [НаправлениеId] int NULL;
+            IF COL_LENGTH(N'dbo.ЗаявкиНаКурсы', N'КурсId') IS NOT NULL
+            BEGIN
+                EXEC sys.sp_executesql N'
+                    UPDATE з SET [НаправлениеId] = н.[НаправлениеId]
+                    FROM dbo.[ЗаявкиНаКурсы] з
+                    JOIN #CourseDirections н ON н.[КурсId] = з.[КурсId];
+
+                    DROP TABLE IF EXISTS dbo.[БаллыИспытаний];
+                    ALTER TABLE dbo.[ЗаявкиНаКурсы] DROP CONSTRAINT
+                        [FK_ЗаявкиНаКурсы_ПодготовительныеКурсы], [UQ_ЗаявкиНаКурсы_Курс];
+                    DROP INDEX [IX_ЗаявкиНаКурсы_КурсId] ON dbo.[ЗаявкиНаКурсы];
+                    ALTER TABLE dbo.[ЗаявкиНаКурсы] DROP COLUMN [КурсId];';
+            END
+            ELSE IF OBJECT_ID(N'dbo.КурсыЗаявки', N'U') IS NOT NULL
+            BEGIN
+                ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD
+                    [Внебюджет] bit NOT NULL CONSTRAINT [DF_ЗаявкиНаКурсы_Внебюджет] DEFAULT (1);
+
+                EXEC sys.sp_executesql N'
+                    -- В старой схеме у заявления могло быть несколько курсов.
+                    UPDATE з SET [НаправлениеId] = н.[НаправлениеId]
+                    FROM dbo.[ЗаявкиНаКурсы] з
+                    CROSS APPLY (
+                        SELECT MIN(с.[КурсId]) AS [КурсId]
+                        FROM dbo.[КурсыЗаявки] с WITH (TABLOCKX, HOLDLOCK) WHERE с.[ЗаявкаId] = з.ID
+                    ) первый
+                    JOIN #CourseDirections н ON н.[КурсId] = первый.[КурсId];
+
+                    INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [ДатаСоздания], [Статус], [НаправлениеId])
+                    SELECT з.[СтудентId], з.[ДатаСоздания], з.[Статус], н.[НаправлениеId]
+                    FROM dbo.[КурсыЗаявки] с
+                    JOIN dbo.[ЗаявкиНаКурсы] з ON з.ID = с.[ЗаявкаId]
+                    JOIN #CourseDirections н ON н.[КурсId] = с.[КурсId]
+                    WHERE н.[НаправлениеId] <> з.[НаправлениеId];
+
+                    DROP TABLE dbo.[КурсыЗаявки];';
+                EXEC sys.sp_executesql N'
+                    ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD CONSTRAINT [UQ_ЗаявкиНаКурсы_Договор]
+                        UNIQUE (ID, [СтудентId], [Внебюджет]);';
+            END
+            ELSE
+                THROW 50004, N'Не найдены прежние связи заявлений с курсами.', 1;
+
+            EXEC sys.sp_executesql N'
+                IF EXISTS (SELECT 1 FROM dbo.[ЗаявкиНаКурсы] WHERE [НаправлениеId] IS NULL)
+                    THROW 50005, N''Есть заявление без соответствующего направления. Обновление отменено.'', 1;
+
+                ALTER TABLE dbo.[ЗаявкиНаКурсы] ALTER COLUMN [НаправлениеId] int NOT NULL;
+                ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD
+                    CONSTRAINT [FK_ЗаявкиНаКурсы_Направления]
+                        FOREIGN KEY ([НаправлениеId]) REFERENCES dbo.[Программы обучения](ID) ON DELETE NO ACTION,
+                    CONSTRAINT [UQ_ЗаявкиНаКурсы_Направление] UNIQUE (ID, [НаправлениеId]);
+
+                DROP TABLE IF EXISTS dbo.[ПредметыКурсов];
+                DROP TABLE dbo.[ПодготовительныеКурсы];';
+        END
+        ELSE
+        BEGIN
+            CREATE TABLE dbo.[ЗаявкиНаКурсы]
+            (
+                ID int IDENTITY PRIMARY KEY,
+                [СтудентId] int NOT NULL REFERENCES dbo.[Студенты](ID),
+                [ДатаСоздания] datetime2(0) NOT NULL DEFAULT (SYSDATETIME()),
+                [Статус] nvarchar(20) NOT NULL DEFAULT (N'Новая')
+                    CHECK ([Статус] IN (N'Новая', N'В обработке', N'Подтверждена')),
+                [НаправлениеId] int NOT NULL,
+                [Внебюджет] bit NOT NULL CONSTRAINT [DF_ЗаявкиНаКурсы_Внебюджет] DEFAULT (1),
+                CONSTRAINT [FK_ЗаявкиНаКурсы_Направления]
+                    FOREIGN KEY ([НаправлениеId]) REFERENCES dbo.[Программы обучения](ID) ON DELETE NO ACTION,
+                CONSTRAINT [UQ_ЗаявкиНаКурсы_Договор] UNIQUE (ID, [СтудентId], [Внебюджет]),
+                CONSTRAINT [UQ_ЗаявкиНаКурсы_Направление] UNIQUE (ID, [НаправлениеId])
+            );
+
+            CREATE INDEX [IX_ЗаявкиНаКурсы_СтудентId] ON dbo.[ЗаявкиНаКурсы] ([СтудентId]);
+
+            INSERT INTO dbo.[Программы обучения] ([Название], [ПодразделениеId], [ГодНабораId])
+            SELECT п.[Название], @VshteId, @YearId
+            FROM dbo.[Предметы] п
+            WHERE п.[Название] IN (N'Математика', N'Русский язык', N'Физика', N'Информатика',
+                N'Химия', N'Обществознание', N'История')
+                AND NOT EXISTS (
+                    SELECT 1 FROM dbo.[Программы обучения] н
+                    WHERE н.[Название] = п.[Название] AND н.[ПодразделениеId] = @VshteId
+                        AND н.[ГодНабораId] = @YearId
+                );
+
+            INSERT INTO dbo.[ПредметыНаправлений] ([НаправлениеId], [ПредметId])
+            SELECT н.ID, п.ID
+            FROM dbo.[Программы обучения] н
+            JOIN dbo.[Предметы] п ON п.[Название] = н.[Название]
+            WHERE н.[ПодразделениеId] = @VshteId AND н.[ГодНабораId] = @YearId
+                AND NOT EXISTS (
+                    SELECT 1 FROM dbo.[ПредметыНаправлений] нп
+                    WHERE нп.[НаправлениеId] = н.ID AND нп.[ПредметId] = п.ID
+                );
+        END;
+
         EXEC sys.sp_executesql N'
+            CREATE INDEX [IX_ЗаявкиНаКурсы_НаправлениеId] ON dbo.[ЗаявкиНаКурсы] ([НаправлениеId]);
+
             CREATE TABLE dbo.[БаллыИспытаний]
             (
                 [ЗаявкаId] int NOT NULL,
-                [КурсId] int NOT NULL,
+                [НаправлениеId] int NOT NULL,
                 [ПредметId] int NOT NULL,
                 [Балл] tinyint NOT NULL CHECK ([Балл] BETWEEN 0 AND 100),
                 PRIMARY KEY ([ЗаявкаId], [ПредметId]),
                 CONSTRAINT [FK_БаллыИспытаний_Заявки]
-                    FOREIGN KEY ([ЗаявкаId], [КурсId]) REFERENCES dbo.[ЗаявкиНаКурсы](ID, [КурсId]),
-                CONSTRAINT [FK_БаллыИспытаний_ПредметыКурсов]
-                    FOREIGN KEY ([КурсId], [ПредметId]) REFERENCES dbo.[ПредметыКурсов]([КурсId], [ПредметId])
-            );';
+                    FOREIGN KEY ([ЗаявкаId], [НаправлениеId]) REFERENCES dbo.[ЗаявкиНаКурсы](ID, [НаправлениеId]),
+                CONSTRAINT [FK_БаллыИспытаний_ПредметыНаправлений]
+                    FOREIGN KEY ([НаправлениеId], [ПредметId]) REFERENCES dbo.[ПредметыНаправлений]([НаправлениеId], [ПредметId])
+            );
+
+            INSERT INTO dbo.[БаллыИспытаний] ([ЗаявкаId], [НаправлениеId], [ПредметId], [Балл])
+            SELECT [ЗаявкаId], [НаправлениеId], [ПредметId], [Балл] FROM #CourseScores;';
+
+        DROP TABLE #CourseScores, #CourseDirections;
     END;
 
     IF OBJECT_ID(N'dbo.Сметы', N'U') IS NULL
