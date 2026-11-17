@@ -1,6 +1,9 @@
 #if DEMO_PACKAGE
+using System.Data;
+using System.Globalization;
 using System.IO.Compression;
 using System.Text;
+using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
 namespace baza_uchet
@@ -11,6 +14,9 @@ namespace baza_uchet
         private const int ExpectedRegions = 90;
         private const int ExpectedLocalities = 239670;
         private const int ExpectedStreets = 1970508;
+        private static readonly Regex AddressRow = new(
+            @"^\(([0-9]+),(?:([0-9]+),)?N'((?:[^']|'')*)'\)[,;]$",
+            RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
         public static bool ShowPreparation()
         {
@@ -74,8 +80,9 @@ namespace baza_uchet
             if (await databaseLock.ExecuteScalarAsync() is not int result || result < 0)
                 throw new InvalidOperationException("Демонстрационная база уже готовится. Повторите запуск после завершения.");
 
-            using var exists = new SqlCommand($"SELECT DB_ID(N'{DbConfig.DemoDatabase}');", master);
-            if (await exists.ExecuteScalarAsync() is not int)
+            using var exists = new SqlCommand(
+                $"SELECT CASE WHEN DB_ID(N'{DbConfig.DemoDatabase}') IS NULL THEN 0 ELSE 1 END;", master);
+            if (await exists.ExecuteScalarAsync() is 0)
             {
                 using var create = new SqlCommand(
                     $"CREATE DATABASE [{DbConfig.DemoDatabase}] COLLATE Cyrillic_General_100_CI_AS;", master)
@@ -101,7 +108,7 @@ namespace baza_uchet
             var entry = archive.GetEntry("KladrSeed.sql")
                 ?? throw new InvalidDataException("В комплекте отсутствует файл КЛАДР.");
             using var seed = entry.Open();
-            await RunScriptAsync(database, seed, progress);
+            await LoadKladrAsync(database, seed, progress);
 
             if (!await KladrIsReadyAsync(database))
                 throw new InvalidDataException("КЛАДР загружен не полностью.");
@@ -153,39 +160,117 @@ namespace baza_uchet
                 localDbError);
         }
 
-        private static async Task RunScriptAsync(SqlConnection connection, Stream script, IProgress<string>? progress = null)
+        private static async Task LoadKladrAsync(SqlConnection connection, Stream script, IProgress<string>? progress)
         {
-            using var reader = new StreamReader(script);
             using var command = connection.CreateCommand();
             command.CommandTimeout = 600;
-            var batch = new StringBuilder();
-            int batches = 0;
+            using var rows = new DataTable();
+            rows.Columns.Add("ID", typeof(int));
+            rows.Columns.Add("Название", typeof(string));
+            int copied = 0;
 
+            async Task FlushAsync()
+            {
+                if (rows.Rows.Count == 0)
+                    return;
+
+                using var bulk = new SqlBulkCopy(connection)
+                {
+                    DestinationTableName = "tempdb.." + rows.TableName,
+                    BulkCopyTimeout = 120
+                };
+                foreach (DataColumn column in rows.Columns)
+                    bulk.ColumnMappings.Add(column.ColumnName, column.ColumnName);
+
+                await bulk.WriteToServerAsync(rows);
+                copied += rows.Rows.Count;
+                rows.Clear();
+                progress?.Report($"Загрузка КЛАДР. Подготовлено адресов — {copied:N0}.");
+            }
+
+            await foreach (string batch in ReadBatchesAsync(script))
+            {
+                if (!batch.StartsWith("INSERT INTO #", StringComparison.Ordinal))
+                {
+                    await FlushAsync();
+                    progress?.Report(copied == 0 ? "Подготовка таблиц КЛАДР…" : "Сохранение адресов в базе…");
+                    command.CommandText = batch;
+                    await command.ExecuteNonQueryAsync();
+                    continue;
+                }
+
+                using var data = new StringReader(batch);
+                var (tableName, parentColumn) = data.ReadLine() switch
+                {
+                    "INSERT INTO #Regions ([ID], [Название]) VALUES" => ("#Regions", null),
+                    "INSERT INTO #Localities ([ID], [РегионId], [Название]) VALUES" => ("#Localities", "РегионId"),
+                    "INSERT INTO #Streets ([ID], [НаселенныйПунктId], [Название]) VALUES" =>
+                        ("#Streets", "НаселенныйПунктId"),
+                    _ => throw new InvalidDataException("Неизвестный формат таблицы КЛАДР.")
+                };
+
+                if (rows.TableName != tableName)
+                {
+                    await FlushAsync();
+                    if (rows.Columns.Count > 2)
+                        rows.Columns.RemoveAt(2);
+                    if (parentColumn is not null)
+                        rows.Columns.Add(parentColumn, typeof(int));
+                    rows.TableName = tableName;
+                }
+
+                while (data.ReadLine() is { } line)
+                {
+                    var match = AddressRow.Match(line);
+                    if (!match.Success || match.Groups[2].Success != (parentColumn is not null))
+                        throw new InvalidDataException("Не удалось прочитать строку адресного справочника.");
+
+                    int id = int.Parse(match.Groups[1].ValueSpan, CultureInfo.InvariantCulture);
+                    string name = match.Groups[3].Value.Replace("''", "'", StringComparison.Ordinal);
+                    if (parentColumn is null)
+                        rows.Rows.Add(id, name);
+                    else
+                        rows.Rows.Add(id, name, int.Parse(match.Groups[2].ValueSpan, CultureInfo.InvariantCulture));
+                }
+
+                if (rows.Rows.Count >= 20000)
+                    await FlushAsync();
+            }
+            await FlushAsync();
+        }
+
+        private static async Task RunScriptAsync(SqlConnection connection, Stream script)
+        {
+            using var command = connection.CreateCommand();
+            command.CommandTimeout = 600;
+            await foreach (string batch in ReadBatchesAsync(script))
+            {
+                command.CommandText = batch;
+                await command.ExecuteNonQueryAsync();
+            }
+        }
+
+        private static async IAsyncEnumerable<string> ReadBatchesAsync(Stream script)
+        {
+            using var reader = new StreamReader(script);
+            var batch = new StringBuilder();
             while (await reader.ReadLineAsync() is { } line)
             {
                 if (line.Trim().Equals("GO", StringComparison.OrdinalIgnoreCase))
                 {
                     if (batch.Length > 0)
-                    {
-                        command.CommandText = batch.ToString();
-                        await command.ExecuteNonQueryAsync();
-                        batch.Clear();
-                        if (++batches % 100 == 0)
-                            progress?.Report($"Загрузка КЛАДР. Выполнено пакетов — {batches}.");
-                    }
-                    continue;
+                        yield return batch.ToString();
+                    batch.Clear();
                 }
-
-                batch.AppendLine(line == DatabaseGuard
-                    ? $"IF DB_NAME() <> N'{DbConfig.DemoDatabase}'"
-                    : line);
+                else
+                {
+                    batch.AppendLine(line == DatabaseGuard
+                        ? $"IF DB_NAME() <> N'{DbConfig.DemoDatabase}'"
+                        : line);
+                }
             }
-
             if (batch.Length > 0 && !string.IsNullOrWhiteSpace(batch.ToString()))
-            {
-                command.CommandText = batch.ToString();
-                await command.ExecuteNonQueryAsync();
-            }
+                yield return batch.ToString();
         }
 
         private static Stream OpenResource(string name) =>
