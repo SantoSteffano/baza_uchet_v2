@@ -101,6 +101,12 @@ namespace baza_uchet
             this.Show();
         }
 
+        private void подготовительныеКурсыToolStripMenuItem_Click(object? sender, EventArgs e)
+        {
+            using var form = new formPreparatoryCourses();
+            form.ShowDialog(this);
+        }
+
         private void гражданствоToolStripMenuItem_Click(object sender, EventArgs e)
         {
             this.Hide();

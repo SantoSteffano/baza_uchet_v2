@@ -43,6 +43,7 @@
             документыToolStripMenuItem1 = new ToolStripMenuItem();
             годыНабораToolStripMenuItem1 = new ToolStripMenuItem();
             конкурсыToolStripMenuItem1 = new ToolStripMenuItem();
+            подготовительныеКурсыToolStripMenuItem = new ToolStripMenuItem();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             menuStrip1.SuspendLayout();
             SuspendLayout();
@@ -109,7 +110,7 @@
             // 
             // справочникиToolStripMenuItem
             // 
-            справочникиToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { подразделенияToolStripMenuItem1, направленияToolStripMenuItem1, профилиToolStripMenuItem1, языкиИзученияToolStripMenuItem1, гражданствоToolStripMenuItem1, документыToolStripMenuItem1, годыНабораToolStripMenuItem1, конкурсыToolStripMenuItem1 });
+            справочникиToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { подразделенияToolStripMenuItem1, направленияToolStripMenuItem1, профилиToolStripMenuItem1, языкиИзученияToolStripMenuItem1, гражданствоToolStripMenuItem1, документыToolStripMenuItem1, годыНабораToolStripMenuItem1, конкурсыToolStripMenuItem1, подготовительныеКурсыToolStripMenuItem });
             справочникиToolStripMenuItem.Name = "справочникиToolStripMenuItem";
             справочникиToolStripMenuItem.Size = new Size(94, 20);
             справочникиToolStripMenuItem.Text = "Справочники";
@@ -170,6 +171,12 @@
             конкурсыToolStripMenuItem1.Text = "Конкурсы";
             конкурсыToolStripMenuItem1.Click += конкурсыToolStripMenuItem_Click;
             //
+            // подготовительныеКурсыToolStripMenuItem
+            //
+            подготовительныеКурсыToolStripMenuItem.Name = "подготовительныеКурсыToolStripMenuItem";
+            подготовительныеКурсыToolStripMenuItem.Text = "Подготовительные курсы";
+            подготовительныеКурсыToolStripMenuItem.Click += подготовительныеКурсыToolStripMenuItem_Click;
+            //
             // formMain
             // 
             AutoScaleDimensions = new SizeF(7F, 15F);
@@ -211,5 +218,6 @@
         private ToolStripMenuItem документыToolStripMenuItem1;
         private ToolStripMenuItem годыНабораToolStripMenuItem1;
         private ToolStripMenuItem конкурсыToolStripMenuItem1;
+        private ToolStripMenuItem подготовительныеКурсыToolStripMenuItem;
     }
 }

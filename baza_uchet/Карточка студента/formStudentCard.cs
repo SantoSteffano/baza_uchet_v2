@@ -12,6 +12,7 @@ namespace baza_uchet
         {
             InitializeComponent();
             _studentId = studentId;
+            InitializeCourseApplications();
         }
 
         private void chkAddressSame_CheckedChanged(object sender, EventArgs e)
