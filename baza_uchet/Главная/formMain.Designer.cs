@@ -42,8 +42,9 @@
             гражданствоToolStripMenuItem1 = new ToolStripMenuItem();
             документыToolStripMenuItem1 = new ToolStripMenuItem();
             годыНабораToolStripMenuItem1 = new ToolStripMenuItem();
-            конкурсыToolStripMenuItem1 = new ToolStripMenuItem();
             подготовительныеКурсыToolStripMenuItem = new ToolStripMenuItem();
+            предметыToolStripMenuItem = new ToolStripMenuItem();
+            сметыToolStripMenuItem = new ToolStripMenuItem();
             ((System.ComponentModel.ISupportInitialize)dataGridView1).BeginInit();
             menuStrip1.SuspendLayout();
             SuspendLayout();
@@ -110,7 +111,7 @@
             // 
             // справочникиToolStripMenuItem
             // 
-            справочникиToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { подразделенияToolStripMenuItem1, направленияToolStripMenuItem1, профилиToolStripMenuItem1, языкиИзученияToolStripMenuItem1, гражданствоToolStripMenuItem1, документыToolStripMenuItem1, годыНабораToolStripMenuItem1, конкурсыToolStripMenuItem1, подготовительныеКурсыToolStripMenuItem });
+            справочникиToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { подразделенияToolStripMenuItem1, направленияToolStripMenuItem1, профилиToolStripMenuItem1, языкиИзученияToolStripMenuItem1, гражданствоToolStripMenuItem1, документыToolStripMenuItem1, годыНабораToolStripMenuItem1, подготовительныеКурсыToolStripMenuItem, предметыToolStripMenuItem, сметыToolStripMenuItem });
             справочникиToolStripMenuItem.Name = "справочникиToolStripMenuItem";
             справочникиToolStripMenuItem.Size = new Size(94, 20);
             справочникиToolStripMenuItem.Text = "Справочники";
@@ -164,18 +165,23 @@
             годыНабораToolStripMenuItem1.Text = "Годы набора";
             годыНабораToolStripMenuItem1.Click += годыНабораToolStripMenuItem_Click;
             //
-            // конкурсыToolStripMenuItem1
-            //
-            конкурсыToolStripMenuItem1.Name = "конкурсыToolStripMenuItem1";
-            конкурсыToolStripMenuItem1.Size = new Size(180, 22);
-            конкурсыToolStripMenuItem1.Text = "Конкурсы";
-            конкурсыToolStripMenuItem1.Click += конкурсыToolStripMenuItem_Click;
-            //
             // подготовительныеКурсыToolStripMenuItem
             //
             подготовительныеКурсыToolStripMenuItem.Name = "подготовительныеКурсыToolStripMenuItem";
             подготовительныеКурсыToolStripMenuItem.Text = "Подготовительные курсы";
             подготовительныеКурсыToolStripMenuItem.Click += подготовительныеКурсыToolStripMenuItem_Click;
+            //
+            // предметыToolStripMenuItem
+            //
+            предметыToolStripMenuItem.Name = "предметыToolStripMenuItem";
+            предметыToolStripMenuItem.Text = "Предметы";
+            предметыToolStripMenuItem.Click += предметыToolStripMenuItem_Click;
+            //
+            // сметыToolStripMenuItem
+            //
+            сметыToolStripMenuItem.Name = "сметыToolStripMenuItem";
+            сметыToolStripMenuItem.Text = "Сметы";
+            сметыToolStripMenuItem.Click += сметыToolStripMenuItem_Click;
             //
             // formMain
             // 
@@ -217,7 +223,8 @@
         private ToolStripMenuItem гражданствоToolStripMenuItem1;
         private ToolStripMenuItem документыToolStripMenuItem1;
         private ToolStripMenuItem годыНабораToolStripMenuItem1;
-        private ToolStripMenuItem конкурсыToolStripMenuItem1;
         private ToolStripMenuItem подготовительныеКурсыToolStripMenuItem;
+        private ToolStripMenuItem предметыToolStripMenuItem;
+        private ToolStripMenuItem сметыToolStripMenuItem;
     }
 }

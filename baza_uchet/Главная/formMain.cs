@@ -83,15 +83,6 @@ namespace baza_uchet
             this.Show();
         }
 
-        private void конкурсыToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            this.Hide();
-            var form = new formCompetitions();
-            form.ShowDialog();
-            LoadStudents();
-            this.Show();
-        }
-
         private void языкиИзученияToolStripMenuItem_Click(object sender, EventArgs e)
         {
             this.Hide();
@@ -104,6 +95,18 @@ namespace baza_uchet
         private void подготовительныеКурсыToolStripMenuItem_Click(object? sender, EventArgs e)
         {
             using var form = new formPreparatoryCourses();
+            form.ShowDialog(this);
+        }
+
+        private void предметыToolStripMenuItem_Click(object? sender, EventArgs e)
+        {
+            using var form = new formCourseLookup(CourseLookup.Subjects);
+            form.ShowDialog(this);
+        }
+
+        private void сметыToolStripMenuItem_Click(object? sender, EventArgs e)
+        {
+            using var form = new formCourseLookup(CourseLookup.Estimates);
             form.ShowDialog(this);
         }
 

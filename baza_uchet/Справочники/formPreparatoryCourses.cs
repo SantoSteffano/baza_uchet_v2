@@ -24,7 +24,18 @@ namespace baza_uchet
             _courses.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             _courses.CurrentCellChanged += (_, _) => _deleteCourse.Enabled = _courses.CurrentRow != null;
 
-            _addCourse.Click += AddCourse;
+            _addCourse.Click += (_, _) => OpenCourse(null);
+            var edit = new Button { Text = "Открыть", AutoSize = true };
+            edit.Click += (_, _) =>
+            {
+                if (_courses.CurrentRow?.Cells["ID"].Value is int id)
+                    OpenCourse(id);
+            };
+            _courses.CellDoubleClick += (_, e) =>
+            {
+                if (e.RowIndex >= 0 && _courses.Rows[e.RowIndex].Cells["ID"].Value is int id)
+                    OpenCourse(id);
+            };
             _deleteCourse.Click += DeleteCourse;
             _deleteCourse.Enabled = false;
             GridStyle.ApplyAccentButton(_addCourse);
@@ -38,7 +49,7 @@ namespace baza_uchet
                 AutoSize = true,
                 Padding = new Padding(0, 8, 0, 0)
             };
-            actions.Controls.AddRange(new Control[] { _addCourse, _deleteCourse, close });
+            actions.Controls.AddRange(new Control[] { _addCourse, edit, _deleteCourse, close });
             Controls.Add(_courses);
             Controls.Add(actions);
         }
@@ -78,39 +89,11 @@ namespace baza_uchet
             return false;
         }
 
-        private void AddCourse(object? sender, EventArgs e)
+        private void OpenCourse(int? id)
         {
-            string name = Microsoft.VisualBasic.Interaction.InputBox(
-                "Название курса:", "Добавление курса", "").Trim();
-            if (name.Length == 0)
-                return;
-
-            if (name.Length > 200)
-            {
-                MessageBox.Show(this, "Название должно содержать не более 200 символов.",
-                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                return;
-            }
-
-            try
-            {
-                using var connection = new SqlConnection(DbConfig.ConnectionString);
-                using var command = new SqlCommand(
-                    "INSERT INTO dbo.[ПодготовительныеКурсы] ([Название]) VALUES (@name)", connection);
-                command.Parameters.Add("@name", SqlDbType.NVarChar, 200).Value = name;
-                connection.Open();
-                command.ExecuteNonQuery();
+            using var form = new formPreparatoryCourseEditor(id);
+            if (form.ShowDialog(this) == DialogResult.OK)
                 LoadCourses();
-            }
-            catch (SqlException exception) when (exception.Number is 2601 or 2627)
-            {
-                MessageBox.Show(this, "Курс с таким названием уже есть в справочнике.",
-                    Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-            }
-            catch (SqlException)
-            {
-                MessageBox.Show(this, "Не удалось добавить курс.", Text, MessageBoxButtons.OK, MessageBoxIcon.Error);
-            }
         }
 
         private void DeleteCourse(object? sender, EventArgs e)

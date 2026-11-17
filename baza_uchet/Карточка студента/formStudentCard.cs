@@ -176,13 +176,20 @@ namespace baza_uchet
             var confirm = MessageBox.Show(this, "Удалить выбранного родственника?", "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (confirm != DialogResult.Yes) return;
 
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            connection.Open();
-            var command = new SqlCommand("DELETE FROM СемьяСтудента WHERE ID = @id", connection);
-            command.Parameters.AddWithValue("@id", familyMemberId);
-            command.ExecuteNonQuery();
-
-            LoadFamily();
+            try
+            {
+                using var connection = new SqlConnection(DbConfig.ConnectionString);
+                using var command = new SqlCommand("DELETE FROM СемьяСтудента WHERE ID = @id", connection);
+                command.Parameters.Add("@id", SqlDbType.Int).Value = familyMemberId;
+                connection.Open();
+                command.ExecuteNonQuery();
+                LoadFamily();
+            }
+            catch (SqlException exception) when (exception.Number == 547)
+            {
+                MessageBox.Show(this, "Родственник указан в договоре. Сначала измените заказчика.",
+                    "Семья", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
         }
 
         private void LoadDocuments()

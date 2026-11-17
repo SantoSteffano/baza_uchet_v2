@@ -7,179 +7,300 @@ namespace baza_uchet
     {
         private readonly int _studentId;
         private readonly int? _applicationId;
-        private readonly CheckedListBox _courses = new() { Dock = DockStyle.Fill, CheckOnClick = true };
+        private readonly ComboBox _course = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        private readonly ComboBox _basis = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly ComboBox _status = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
+        private readonly TabPage _contractPage = new("Договор");
+        private readonly CourseContractFields _contractFields = new();
+        private bool _hasStoredContract;
 
         public formCourseApplication(int studentId, int? applicationId)
         {
             _studentId = studentId;
             _applicationId = applicationId;
-
-            Text = applicationId is int id ? $"Заявка на курсы № {id}" : "Новая заявка на курсы";
+            Text = applicationId is int id ? $"Заявление № {id}" : "Новое заявление";
             StartPosition = FormStartPosition.CenterParent;
-            ClientSize = new Size(460, 360);
-            MinimumSize = new Size(340, 290);
-            AutoScaleMode = AutoScaleMode.Font;
+            ClientSize = new Size(650, 535);
+            MinimumSize = new Size(520, 420);
             Padding = new Padding(12);
             BackColor = GridStyle.PageBack;
 
             _status.Items.AddRange(new object[] { "Новая", "В обработке", "Подтверждена" });
             _status.SelectedIndex = 0;
+            _basis.Items.AddRange(new object[] { "Бюджет", "Внебюджет" });
+            _basis.SelectedIndexChanged += (_, _) => ShowContractPage();
+
+            var fields = new TableLayoutPanel
+            {
+                ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8)
+            };
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
+            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            AddField(fields, "Направление", _course);
+            AddField(fields, "Основание", _basis);
+            AddField(fields, "Статус", _status);
+
+            var details = new TabPage("Заявление");
+            details.Controls.Add(fields);
+            _tabs.TabPages.Add(details);
+            _contractPage.Controls.Add(_contractFields);
+            _basis.SelectedIndex = 1;
 
             var save = new Button { Text = "Сохранить", AutoSize = true };
             GridStyle.ApplyAccentButton(save);
             save.Click += SaveApplication;
             AcceptButton = save;
-
             var cancel = new Button { Text = "Отмена", AutoSize = true, DialogResult = DialogResult.Cancel };
             CancelButton = cancel;
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true };
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
             actions.Controls.AddRange(new Control[] { save, cancel });
-
-            var layout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5 };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.Controls.Add(new Label { Text = "Подготовительные курсы", AutoSize = true }, 0, 0);
-            layout.Controls.Add(_courses, 0, 1);
-            layout.Controls.Add(new Label { Text = "Статус", AutoSize = true }, 0, 2);
-            layout.Controls.Add(_status, 0, 3);
-            layout.Controls.Add(actions, 0, 4);
-            Controls.Add(layout);
+            Controls.Add(_tabs);
+            Controls.Add(actions);
         }
+
+        private bool IsPaid => _basis.SelectedIndex == 1;
 
         protected override void OnShown(EventArgs e)
         {
             base.OnShown(e);
             try
             {
-                if (LoadApplication())
+                using var connection = new SqlConnection(DbConfig.ConnectionString);
+                connection.Open();
+                if (LoadApplication(connection))
                     return;
             }
-            catch (SqlException exception) when (exception.Number == 208)
+            catch (SqlException exception) when (exception.Number is 207 or 208)
             {
-                ShowNotice("Выполните обновлённый BazaUchetDev.sql в базе BazaUchetDev.");
+                Notice("Выполните обновлённый BazaUchetDev.sql в базе BazaUchetDev.");
             }
             catch (SqlException)
             {
-                ShowNotice("Не удалось загрузить заявку и список курсов.");
+                Notice("Не удалось загрузить заявление.");
             }
 
             Close();
         }
 
-        private bool LoadApplication()
+        private bool LoadApplication(SqlConnection connection)
         {
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            connection.Open();
-
-            if (_applicationId is int applicationId)
+            int? selectedCourse = null;
+            if (_applicationId.HasValue)
             {
-                using var status = new SqlCommand(@"
-                    SELECT [Статус] FROM dbo.[ЗаявкиНаКурсы]
-                    WHERE ID = @applicationId AND [СтудентId] = @studentId", connection);
-                status.Parameters.Add("@applicationId", SqlDbType.Int).Value = applicationId;
-                status.Parameters.Add("@studentId", SqlDbType.Int).Value = _studentId;
-                if (status.ExecuteScalar() is not string currentStatus)
+                using var application = new SqlCommand(@"
+                    SELECT [КурсId], [Статус], [Внебюджет] FROM dbo.[ЗаявкиНаКурсы]
+                    WHERE ID = @id AND [СтудентId] = @student", connection);
+                application.Parameters.Add("@id", SqlDbType.Int).Value = _applicationId.Value;
+                application.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
+                using var reader = application.ExecuteReader();
+                if (!reader.Read())
                 {
-                    ShowNotice("Заявка больше недоступна.");
+                    Notice("Заявление больше недоступно.");
                     return false;
                 }
-                _status.SelectedItem = currentStatus;
+                selectedCourse = reader.GetInt32(0);
+                _status.SelectedItem = reader.GetString(1);
+                _basis.SelectedIndex = reader.GetBoolean(2) ? 1 : 0;
             }
 
-            using var courses = new SqlCommand(@"
-                SELECT к.ID, к.[Название], CAST(CASE WHEN с.[КурсId] IS NULL THEN 0 ELSE 1 END AS bit)
-                FROM dbo.[ПодготовительныеКурсы] к
-                LEFT JOIN dbo.[КурсыЗаявки] с ON с.[КурсId] = к.ID AND с.[ЗаявкаId] = @applicationId
-                ORDER BY к.[Название], к.ID", connection);
-            courses.Parameters.Add("@applicationId", SqlDbType.Int).Value = (object?)_applicationId ?? DBNull.Value;
-            using var reader = courses.ExecuteReader();
-            while (reader.Read())
-                _courses.Items.Add(new Course(reader.GetInt32(0), reader.GetString(1)), reader.GetBoolean(2));
+            using (var courses = new SqlCommand(
+                "SELECT ID, [Название] FROM dbo.[ПодготовительныеКурсы] ORDER BY [Название], ID", connection))
+            using (var reader = courses.ExecuteReader())
+            {
+                while (reader.Read())
+                {
+                    var item = new CourseLookupItem(reader.GetInt32(0), reader.GetString(1));
+                    _course.Items.Add(item);
+                    if (item.Id == selectedCourse)
+                        _course.SelectedItem = item;
+                }
+            }
+            if (_course.Items.Count == 0)
+            {
+                Notice("Добавьте направление в справочник «Подготовительные курсы».");
+                return false;
+            }
 
-            if (_courses.Items.Count > 0)
-                return true;
+            LoadContract(connection);
+            return true;
+        }
 
-            ShowNotice("Добавьте хотя бы один курс в справочник «Подготовительные курсы».");
-            return false;
+        private void LoadContract(SqlConnection connection)
+        {
+            using (var relatives = new SqlCommand(@"
+                SELECT ID, CONCAT([Роль], N' — ', RTRIM(CONCAT([Фамилия], N' ', [Имя], N' ', [Отчество])))
+                FROM dbo.[СемьяСтудента]
+                WHERE [СтудентId] = @student AND (
+                    [Роль] IN (N'Мать', N'Отец', N'Опекун')
+                    OR ID = (SELECT [РодительId] FROM dbo.[ДоговорыНаКурсы] WHERE [ЗаявкаId] = @application)
+                )
+                ORDER BY [Роль], [Фамилия], [Имя]", connection))
+            {
+                relatives.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
+                relatives.Parameters.Add("@application", SqlDbType.Int).Value = (object?)_applicationId ?? DBNull.Value;
+                using var reader = relatives.ExecuteReader();
+                while (reader.Read())
+                    _contractFields.AddRelative(reader.GetInt32(0), reader.GetString(1));
+            }
+
+            using (var estimates = new SqlCommand(@"
+                SELECT ID, CONCAT([Код], N' — ', [Название]) FROM dbo.[Сметы] ORDER BY [Код], ID", connection))
+            using (var reader = estimates.ExecuteReader())
+            {
+                while (reader.Read())
+                    _contractFields.AddEstimate(reader.GetInt32(0), reader.GetString(1));
+            }
+
+            if (_applicationId is not int applicationId || !IsPaid)
+                return;
+
+            using var contract = new SqlCommand(@"
+                SELECT [Номер], [Дата], [СметаId], [ТипЗаказчика], [РодительId], [Наименование],
+                    [ИНН], [КПП], [ОГРН], [ЮридическийАдрес], [РасчётныйСчёт], [БИК]
+                FROM dbo.[ДоговорыНаКурсы] WHERE [ЗаявкаId] = @id AND [СтудентId] = @student", connection);
+            contract.Parameters.Add("@id", SqlDbType.Int).Value = applicationId;
+            contract.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
+            using var data = contract.ExecuteReader();
+            if (!data.Read())
+                return;
+
+            _hasStoredContract = true;
+            _contractFields.LoadValues(new CourseContractFields.Contract(
+                ReadText(data, 0), data.IsDBNull(1) ? null : data.GetDateTime(1),
+                data.IsDBNull(2) ? null : data.GetInt32(2), (CourseContractFields.PayerType)data.GetByte(3),
+                data.IsDBNull(4) ? null : data.GetInt32(4), ReadText(data, 5), ReadText(data, 6), ReadText(data, 7),
+                ReadText(data, 8), ReadText(data, 9), ReadText(data, 10), ReadText(data, 11)));
         }
 
         private void SaveApplication(object? sender, EventArgs e)
         {
-            int[] courseIds = _courses.CheckedItems.Cast<Course>().Select(course => course.Id).ToArray();
-            if (courseIds.Length == 0)
+            if (_course.SelectedItem is not CourseLookupItem course || _status.SelectedItem is not string status)
             {
-                ShowNotice("Выберите хотя бы один курс.");
+                Notice("Выберите одно направление и статус заявления.");
                 return;
             }
 
-            if (_status.SelectedItem is not string status)
+            if (!IsPaid && _hasStoredContract)
             {
-                ShowNotice("Выберите статус заявки.");
+                Notice("У заявления есть договор. Чтобы выбрать бюджет, сначала очистите реквизиты договора и сохраните заявление.");
                 return;
             }
 
             try
             {
+                var contract = IsPaid ? _contractFields.ReadValues() : null;
                 using var connection = new SqlConnection(DbConfig.ConnectionString);
                 connection.Open();
                 using var transaction = connection.BeginTransaction();
 
                 using var application = new SqlCommand(_applicationId.HasValue ? @"
-                    UPDATE dbo.[ЗаявкиНаКурсы] SET [Статус] = @status
-                    WHERE ID = @applicationId AND [СтудентId] = @studentId;
-                    IF @@ROWCOUNT = 0
-                        THROW 50004, N'Заявка больше недоступна.', 1;
-                    DELETE FROM dbo.[КурсыЗаявки] WHERE [ЗаявкаId] = @applicationId;
-                    SELECT @applicationId;" : @"
-                    INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [Статус])
+                    UPDATE dbo.[ЗаявкиНаКурсы]
+                    SET [КурсId] = @course, [Статус] = @status, [Внебюджет] = @paid
                     OUTPUT INSERTED.ID
-                    VALUES (@studentId, @status);", connection, transaction);
-                if (_applicationId is int existingId)
-                    application.Parameters.Add("@applicationId", SqlDbType.Int).Value = existingId;
-                application.Parameters.Add("@studentId", SqlDbType.Int).Value = _studentId;
+                    WHERE ID = @id AND [СтудентId] = @student;" : @"
+                    INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [КурсId], [Статус], [Внебюджет])
+                    OUTPUT INSERTED.ID VALUES (@student, @course, @status, @paid);", connection, transaction);
+                if (_applicationId is int id)
+                    application.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                application.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
+                application.Parameters.Add("@course", SqlDbType.Int).Value = course.Id;
                 application.Parameters.Add("@status", SqlDbType.NVarChar, 20).Value = status;
-                int applicationId = (int)application.ExecuteScalar()!;
-
-                using var link = new SqlCommand(@"
-                    INSERT INTO dbo.[КурсыЗаявки] ([ЗаявкаId], [КурсId])
-                    VALUES (@applicationId, @courseId);", connection, transaction);
-                link.Parameters.Add("@applicationId", SqlDbType.Int).Value = applicationId;
-                var courseParam = link.Parameters.Add("@courseId", SqlDbType.Int);
-                foreach (int courseId in courseIds)
+                application.Parameters.Add("@paid", SqlDbType.Bit).Value = IsPaid;
+                if (application.ExecuteScalar() is not int applicationId)
                 {
-                    courseParam.Value = courseId;
-                    link.ExecuteNonQuery();
+                    transaction.Rollback();
+                    Notice("Заявление больше недоступно.");
+                    return;
+                }
+
+                if (contract?.HasDetails == true)
+                    SaveContract(connection, transaction, applicationId, contract);
+                else if (IsPaid && _hasStoredContract)
+                {
+                    using var delete = new SqlCommand(
+                        "DELETE FROM dbo.[ДоговорыНаКурсы] WHERE [ЗаявкаId] = @id", connection, transaction);
+                    delete.Parameters.Add("@id", SqlDbType.Int).Value = applicationId;
+                    delete.ExecuteNonQuery();
                 }
 
                 transaction.Commit();
                 DialogResult = DialogResult.OK;
-                Close();
             }
-            catch (SqlException exception) when (exception.Number == 50004)
+            catch (ArgumentException exception)
             {
-                ShowNotice("Заявка больше недоступна.");
+                _tabs.SelectedTab = _contractPage;
+                Notice(exception.Message);
             }
             catch (SqlException exception) when (exception.Number == 547)
             {
-                ShowNotice("Карточка или выбранные курсы изменились. Закройте заявку и откройте её заново.");
+                Notice("Не удалось изменить заявление. Проверьте сохранённый договор, баллы и выбранные записи справочников.");
             }
             catch (SqlException)
             {
-                ShowNotice("Не удалось сохранить заявку.");
+                Notice("Не удалось сохранить заявление.");
             }
         }
 
-        private void ShowNotice(string message) =>
-            MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
-
-        private sealed record Course(int Id, string Name)
+        private void SaveContract(SqlConnection connection, SqlTransaction transaction, int id, CourseContractFields.Contract contract)
         {
-            public override string ToString() => Name;
+            using var command = new SqlCommand(@"
+                UPDATE dbo.[ДоговорыНаКурсы] SET [Номер] = @number, [Дата] = @date, [СметаId] = @estimate,
+                    [ТипЗаказчика] = @payer, [РодительId] = @relative, [Наименование] = @company, [ИНН] = @inn,
+                    [КПП] = @kpp, [ОГРН] = @ogrn, [ЮридическийАдрес] = @address, [РасчётныйСчёт] = @account, [БИК] = @bik
+                WHERE [ЗаявкаId] = @id;
+                IF @@ROWCOUNT = 0
+                    INSERT INTO dbo.[ДоговорыНаКурсы] ([ЗаявкаId], [СтудентId], [Номер], [Дата], [СметаId],
+                        [ТипЗаказчика], [РодительId], [Наименование], [ИНН], [КПП], [ОГРН],
+                        [ЮридическийАдрес], [РасчётныйСчёт], [БИК])
+                    VALUES (@id, @student, @number, @date, @estimate, @payer, @relative,
+                        @company, @inn, @kpp, @ogrn, @address, @account, @bik);", connection, transaction);
+            command.Parameters.Add("@id", SqlDbType.Int).Value = id;
+            command.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
+            command.Parameters.Add("@date", SqlDbType.Date).Value = (object?)contract.Date ?? DBNull.Value;
+            command.Parameters.Add("@estimate", SqlDbType.Int).Value = (object?)contract.EstimateId ?? DBNull.Value;
+            command.Parameters.Add("@payer", SqlDbType.TinyInt).Value = (byte)contract.Payer;
+            command.Parameters.Add("@relative", SqlDbType.Int).Value = (object?)contract.RelativeId ?? DBNull.Value;
+            AddText(command, "@number", 50, contract.Number);
+            AddText(command, "@company", 250, contract.CompanyName);
+            AddText(command, "@inn", 12, contract.Inn);
+            AddText(command, "@kpp", 9, contract.Kpp);
+            AddText(command, "@ogrn", 13, contract.Ogrn);
+            AddText(command, "@address", 300, contract.LegalAddress);
+            AddText(command, "@account", 20, contract.BankAccount);
+            AddText(command, "@bik", 9, contract.Bik);
+            command.ExecuteNonQuery();
         }
+
+        private void ShowContractPage()
+        {
+            if (IsPaid && !_tabs.TabPages.Contains(_contractPage))
+                _tabs.TabPages.Add(_contractPage);
+            else if (!IsPaid)
+                _tabs.TabPages.Remove(_contractPage);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && _contractPage.Parent == null)
+                _contractPage.Dispose();
+            base.Dispose(disposing);
+        }
+
+        private static void AddField(TableLayoutPanel layout, string label, Control control)
+        {
+            int row = layout.RowCount++;
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left }, 0, row);
+            layout.Controls.Add(control, 1, row);
+        }
+
+        private static string? ReadText(SqlDataReader reader, int index) => reader.IsDBNull(index) ? null : reader.GetString(index);
+
+        private static void AddText(SqlCommand command, string name, int size, string? value) =>
+            command.Parameters.Add(name, SqlDbType.NVarChar, size).Value = (object?)value ?? DBNull.Value;
+
+        private void Notice(string message) =>
+            MessageBox.Show(this, message, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 }

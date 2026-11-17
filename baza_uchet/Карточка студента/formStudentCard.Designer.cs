@@ -1,4 +1,4 @@
-namespace baza_uchet
+﻿namespace baza_uchet
 {
     partial class formStudentCard
     {
@@ -1067,7 +1067,7 @@ namespace baza_uchet
             tabPage4.Name = "tabPage4";
             tabPage4.Size = new Size(828, 479);
             tabPage4.TabIndex = 3;
-            tabPage4.Text = "Заявки на курсы";
+            tabPage4.Text = "Заявления";
             tabPage4.UseVisualStyleBackColor = true;
             // 
             // btnBackCard
