@@ -35,9 +35,12 @@ jobs:
           $log = Join-Path $folder 'demo-setup.log'
           foreach ($attempt in 1..2) {
             Write-Host "Database preparation attempt $attempt"
-            $process = Start-Process -FilePath $app -ArgumentList '--prepare-demo' -Wait -PassThru
+            $elapsed = [System.Diagnostics.Stopwatch]::StartNew()
+            $process = Start-Process -FilePath $app -ArgumentList '--prepare-demo' -PassThru
+            if (-not $process.WaitForExit(600000)) { throw 'Database preparation exceeded 10 minutes.' }
             if (Test-Path $log) { Get-Content -Path $log -Encoding utf8 }
             if ($process.ExitCode -ne 0) { throw "Database preparation exited with code $($process.ExitCode)." }
+            Write-Host "Prepared in $([math]::Round($elapsed.Elapsed.TotalSeconds, 1)) seconds."
           }
           Remove-Item -LiteralPath $log
       - uses: actions/upload-artifact@v7
