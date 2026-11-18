@@ -10,6 +10,11 @@ namespace baza_uchet
         private readonly int _yearId;
         private readonly bool _requiresSubjects;
         private readonly TextBox _name = new() { MaxLength = 200, Dock = DockStyle.Top };
+        private readonly TextBox _abbreviation = new()
+        {
+            MaxLength = DirectionAbbreviation.MaxLength, Dock = DockStyle.Top,
+            CharacterCasing = CharacterCasing.Upper, PlaceholderText = "Автоматически"
+        };
         private readonly ComboBox _subject = new() { Width = 275, DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly ListBox _subjects = new() { Dock = DockStyle.Fill };
         private readonly HashSet<int> _originalSubjects = new();
@@ -53,6 +58,8 @@ namespace baza_uchet
             Controls.Add(_subjects);
             Controls.Add(actions);
             Controls.Add(select);
+            Controls.Add(_abbreviation);
+            Controls.Add(new Label { Text = "Аббревиатура для номера заявления", Dock = DockStyle.Top, Height = 20 });
             Controls.Add(_name);
             Controls.Add(new Label { Text = "Название направления", Dock = DockStyle.Top, Height = 20 });
         }
@@ -68,15 +75,18 @@ namespace baza_uchet
                 if (_directionId is int directionId)
                 {
                     using var name = new SqlCommand(
-                        "SELECT [Название] FROM dbo.[Программы обучения] WHERE ID = @id", connection);
+                        "SELECT [Название], [Аббревиатура] FROM dbo.[Программы обучения] WHERE ID = @id", connection);
                     name.Parameters.Add("@id", SqlDbType.Int).Value = directionId;
-                    if (name.ExecuteScalar() is not string directionName)
+                    using var record = name.ExecuteReader();
+                    if (!record.Read())
                     {
                         Notice("Направление больше недоступно.");
                         Close();
                         return;
                     }
-                    _name.Text = directionName;
+                    _name.Text = record.GetString(0);
+                    _abbreviation.Text = record.IsDBNull(1) ? "" : record.GetString(1);
+                    _abbreviation.PlaceholderText = DirectionAbbreviation.Suggest(_name.Text, directionId);
                 }
 
                 using var query = new SqlCommand(@"
@@ -110,6 +120,7 @@ namespace baza_uchet
         private void SaveDirection(object? sender, EventArgs e)
         {
             string name = _name.Text.Trim();
+            string abbreviation = _abbreviation.Text.Trim().ToUpperInvariant();
             var subjects = _subjects.Items.Cast<CourseLookupItem>().Select(subject => subject.Id).ToHashSet();
             if (name.Length == 0)
             {
@@ -119,6 +130,11 @@ namespace baza_uchet
             if (_requiresSubjects && subjects.Count == 0)
             {
                 Notice("Добавьте хотя бы один предмет для направления ВШТЭ.");
+                return;
+            }
+            if (abbreviation.Length > 0 && !DirectionAbbreviation.IsValid(abbreviation))
+            {
+                Notice("Используйте в аббревиатуре до 16 русских или латинских букв и цифр.");
                 return;
             }
 
@@ -148,12 +164,14 @@ namespace baza_uchet
                 }
 
                 using var direction = new SqlCommand(_directionId.HasValue ? @"
-                    UPDATE dbo.[Программы обучения] SET [Название] = @name
+                    UPDATE dbo.[Программы обучения] SET [Название] = @name, [Аббревиатура] = @code
                     OUTPUT INSERTED.ID WHERE ID = @id;" : @"
-                    INSERT INTO dbo.[Программы обучения] ([Название], [ПодразделениеId], [ГодНабораId])
-                    OUTPUT INSERTED.ID VALUES (@name, @department, @year);",
+                    INSERT INTO dbo.[Программы обучения] ([Название], [ПодразделениеId], [ГодНабораId], [Аббревиатура])
+                    OUTPUT INSERTED.ID VALUES (@name, @department, @year, @code);",
                     connection, transaction);
                 direction.Parameters.Add("@name", SqlDbType.NVarChar, 200).Value = name;
+                direction.Parameters.Add("@code", SqlDbType.NVarChar, DirectionAbbreviation.MaxLength).Value =
+                    abbreviation.Length == 0 ? DBNull.Value : abbreviation;
                 if (_directionId is int existingId)
                     direction.Parameters.Add("@id", SqlDbType.Int).Value = existingId;
                 else

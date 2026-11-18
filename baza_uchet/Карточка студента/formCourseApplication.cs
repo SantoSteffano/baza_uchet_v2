@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using System.Data;
+using System.Globalization;
 
 namespace baza_uchet
 {
@@ -10,7 +11,7 @@ namespace baza_uchet
         private readonly ComboBox _direction = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly ComboBox _basis = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
         private readonly ComboBox _status = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-        private readonly Label _basisHint = new() { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8) };
+        private readonly Label _basisHint = GridStyle.CreateHint("");
         private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
         private readonly TabPage _contractPage = new("Договор");
         private readonly CourseContractFields _contractFields = new();
@@ -32,19 +33,12 @@ namespace baza_uchet
             _basis.Items.AddRange(new object[] { "Бюджет", "Внебюджет" });
             _basis.SelectedIndexChanged += (_, _) => ShowContractPage();
 
-            var fields = new TableLayoutPanel
-            {
-                ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8)
-            };
-            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
-            fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-            AddField(fields, "Направление", _direction);
-            AddField(fields, "Основание", _basis);
-            AddField(fields, "Статус", _status);
+            var section = new GroupBox { Text = "Направление и статус", AutoSize = true, Dock = DockStyle.Top };
+            GridStyle.FillFieldSection(section, 125, (new Label { Text = "Направление" }, _direction),
+                (new Label { Text = "Основание" }, _basis), (new Label { Text = "Статус" }, _status));
 
-            var details = new TabPage("Основное") { BackColor = Color.White };
-            _basisHint.ForeColor = GridStyle.HeaderText;
-            details.Controls.Add(fields);
+            var details = new TabPage("Основное") { BackColor = GridStyle.PageBack, Padding = new Padding(10) };
+            details.Controls.Add(section);
             details.Controls.Add(_basisHint);
             _tabs.TabPages.Add(details);
             _contractPage.Controls.Add(_contractFields);
@@ -62,11 +56,7 @@ namespace baza_uchet
             Controls.Add(actions);
             if (!applicationId.HasValue)
             {
-                Controls.Add(new Label
-                {
-                    Text = "Номер заявления присвоится при сохранении.", Dock = DockStyle.Top,
-                    AutoSize = true, Padding = new Padding(8, 0, 8, 8)
-                });
+                Controls.Add(GridStyle.CreateHint("Номер заявления присвоится при сохранении."));
             }
         }
 
@@ -100,7 +90,8 @@ namespace baza_uchet
             if (_applicationId.HasValue)
             {
                 using var application = new SqlCommand(@"
-                    SELECT [НаправлениеId], [Статус], [Внебюджет], [Номер] FROM dbo.[ЗаявкиНаКурсы]
+                    SELECT [НаправлениеId], [Статус], [Внебюджет], COALESCE([НомерРегистрации], [Номер])
+                    FROM dbo.[ЗаявкиНаКурсы]
                     WHERE ID = @id AND [СтудентId] = @student", connection);
                 application.Parameters.Add("@id", SqlDbType.Int).Value = _applicationId.Value;
                 application.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
@@ -218,10 +209,21 @@ namespace baza_uchet
                     SET [НаправлениеId] = @direction, [Статус] = @status, [Внебюджет] = @paid
                     OUTPUT INSERTED.ID
                     WHERE ID = @id AND [СтудентId] = @student;" : @"
-                    INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [НаправлениеId], [Статус], [Внебюджет])
-                    OUTPUT INSERTED.ID VALUES (@student, @direction, @status, @paid);", connection, transaction);
+                    INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [НаправлениеId], [Статус], [Внебюджет], [НомерРегистрации])
+                    OUTPUT INSERTED.ID VALUES (@student, @direction, @status, @paid, @registration);", connection, transaction);
                 if (_applicationId is int id)
                     application.Parameters.Add("@id", SqlDbType.Int).Value = id;
+                else
+                {
+                    string? registration = ReserveApplicationNumber(connection, transaction, direction.Id);
+                    if (registration is null)
+                    {
+                        transaction.Rollback();
+                        Notice("Выбранное направление больше недоступно.");
+                        return;
+                    }
+                    application.Parameters.Add("@registration", SqlDbType.NVarChar, 64).Value = registration;
+                }
                 application.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
                 application.Parameters.Add("@direction", SqlDbType.Int).Value = direction.Id;
                 application.Parameters.Add("@status", SqlDbType.NVarChar, 20).Value = status;
@@ -251,6 +253,10 @@ namespace baza_uchet
                 _tabs.SelectedTab = _contractPage;
                 Notice(exception.Message);
             }
+            catch (SqlException exception) when (exception.Number is 207 or 208)
+            {
+                Notice("Выполните обновлённый BazaUchetDev.sql в базе BazaUchetDev.");
+            }
             catch (SqlException exception) when (exception.Number == 547)
             {
                 Notice("Не удалось изменить заявление. Проверьте сохранённый договор, баллы и выбранные записи справочников.");
@@ -259,6 +265,41 @@ namespace baza_uchet
             {
                 Notice("Не удалось сохранить заявление.");
             }
+        }
+
+        private static string? ReserveApplicationNumber(SqlConnection connection, SqlTransaction transaction, int directionId)
+        {
+            int year;
+            string abbreviation;
+            using (var direction = new SqlCommand(@"
+                SELECT г.[Год], н.[Название], н.[Аббревиатура]
+                FROM dbo.[Программы обучения] н WITH (HOLDLOCK)
+                JOIN dbo.[ГодыНабора] г WITH (HOLDLOCK) ON г.ID = н.[ГодНабораId]
+                WHERE н.ID = @direction;", connection, transaction))
+            {
+                direction.Parameters.Add("@direction", SqlDbType.Int).Value = directionId;
+                using var reader = direction.ExecuteReader();
+                if (!reader.Read())
+                    return null;
+                year = reader.GetInt32(0);
+                abbreviation = reader.IsDBNull(2)
+                    ? DirectionAbbreviation.Suggest(reader.GetString(1), directionId)
+                    : reader.GetString(2);
+            }
+
+            using var counter = new SqlCommand(@"
+                UPDATE dbo.[НумерацияЗаявлений] WITH (UPDLOCK, HOLDLOCK)
+                SET [ПоследнийНомер] = [ПоследнийНомер] + 1
+                WHERE [Год] = @year AND [Аббревиатура] = @code;
+                IF @@ROWCOUNT = 0
+                    INSERT INTO dbo.[НумерацияЗаявлений] ([Год], [Аббревиатура], [ПоследнийНомер])
+                    VALUES (@year, @code, 1);
+                SELECT [ПоследнийНомер] FROM dbo.[НумерацияЗаявлений]
+                WHERE [Год] = @year AND [Аббревиатура] = @code;", connection, transaction);
+            counter.Parameters.Add("@year", SqlDbType.Int).Value = year;
+            counter.Parameters.Add("@code", SqlDbType.NVarChar, DirectionAbbreviation.MaxLength).Value = abbreviation;
+            long ordinal = (long)counter.ExecuteScalar()!;
+            return string.Create(CultureInfo.InvariantCulture, $"ВШТЭ-{year:D4}-{abbreviation}-{ordinal}");
         }
 
         private void SaveContract(SqlConnection connection, SqlTransaction transaction, int id, CourseContractFields.Contract contract)
@@ -300,7 +341,6 @@ namespace baza_uchet
             _basisHint.Text = IsPaid
                 ? "Данные об оплате и заказчике указываются на вкладке «Договор»."
                 : "Для бюджетного заявления договор не заполняется.";
-            _basisHint.BackColor = IsPaid ? GridStyle.ContractBack : Color.FromArgb(237, 240, 243);
             if (IsPaid && !_tabs.TabPages.Contains(_contractPage))
                 _tabs.TabPages.Add(_contractPage);
             else if (!IsPaid)
@@ -312,14 +352,6 @@ namespace baza_uchet
             if (disposing && _contractPage.Parent == null)
                 _contractPage.Dispose();
             base.Dispose(disposing);
-        }
-
-        private static void AddField(TableLayoutPanel layout, string label, Control control)
-        {
-            int row = layout.RowCount++;
-            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
-            layout.Controls.Add(new Label { Text = label, AutoSize = true, Anchor = AnchorStyles.Left }, 0, row);
-            layout.Controls.Add(control, 1, row);
         }
 
         private static string? ReadText(SqlDataReader reader, int index) => reader.IsDBNull(index) ? null : reader.GetString(index);

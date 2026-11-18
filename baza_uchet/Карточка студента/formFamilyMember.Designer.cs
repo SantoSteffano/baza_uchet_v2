@@ -455,16 +455,16 @@ namespace baza_uchet
             // 
             lblRegion.Location = new Point(14, 60);
             lblRegion.Name = "lblRegion";
-            lblRegion.Size = new Size(100, 23);
+            lblRegion.Size = new Size(180, 23);
             lblRegion.TabIndex = 1;
-            lblRegion.Text = "Регион";
+            lblRegion.Text = "Регион/Область";
             // 
             // txtRegion
             // 
-            txtRegion.Location = new Point(120, 60);
+            txtRegion.Location = new Point(200, 60);
             txtRegion.Name = "txtRegion";
             txtRegion.ReadOnly = true;
-            txtRegion.Size = new Size(426, 23);
+            txtRegion.Size = new Size(346, 23);
             txtRegion.TabIndex = 2;
             txtRegion.TextChanged += AddressReg_TextChanged;
             // 
@@ -472,16 +472,16 @@ namespace baza_uchet
             // 
             lblCity.Location = new Point(14, 94);
             lblCity.Name = "lblCity";
-            lblCity.Size = new Size(100, 23);
+            lblCity.Size = new Size(180, 23);
             lblCity.TabIndex = 3;
-            lblCity.Text = "Населённый пункт";
+            lblCity.Text = "Город/Населённый пункт";
             // 
             // txtCity
             // 
-            txtCity.Location = new Point(120, 94);
+            txtCity.Location = new Point(200, 94);
             txtCity.Name = "txtCity";
             txtCity.ReadOnly = true;
-            txtCity.Size = new Size(426, 23);
+            txtCity.Size = new Size(346, 23);
             txtCity.TabIndex = 4;
             txtCity.TextChanged += AddressReg_TextChanged;
             // 
@@ -489,16 +489,16 @@ namespace baza_uchet
             // 
             lblStreet.Location = new Point(14, 128);
             lblStreet.Name = "lblStreet";
-            lblStreet.Size = new Size(100, 23);
+            lblStreet.Size = new Size(180, 23);
             lblStreet.TabIndex = 5;
             lblStreet.Text = "Улица";
             // 
             // txtStreet
             // 
-            txtStreet.Location = new Point(120, 128);
+            txtStreet.Location = new Point(200, 128);
             txtStreet.Name = "txtStreet";
             txtStreet.ReadOnly = true;
-            txtStreet.Size = new Size(426, 23);
+            txtStreet.Size = new Size(346, 23);
             txtStreet.TabIndex = 6;
             txtStreet.TextChanged += AddressReg_TextChanged;
             // 
@@ -552,7 +552,7 @@ namespace baza_uchet
             // 
             // btnPickAddress
             // 
-            btnPickAddress.Location = new Point(120, 196);
+            btnPickAddress.Location = new Point(200, 196);
             btnPickAddress.Name = "btnPickAddress";
             btnPickAddress.Size = new Size(180, 32);
             btnPickAddress.TabIndex = 13;
@@ -616,16 +616,16 @@ namespace baza_uchet
             // 
             lblRegionFact.Location = new Point(14, 60);
             lblRegionFact.Name = "lblRegionFact";
-            lblRegionFact.Size = new Size(100, 23);
+            lblRegionFact.Size = new Size(180, 23);
             lblRegionFact.TabIndex = 1;
-            lblRegionFact.Text = "Регион";
+            lblRegionFact.Text = "Регион/Область";
             // 
             // txtRegionFact
             // 
-            txtRegionFact.Location = new Point(120, 60);
+            txtRegionFact.Location = new Point(200, 60);
             txtRegionFact.Name = "txtRegionFact";
             txtRegionFact.ReadOnly = true;
-            txtRegionFact.Size = new Size(426, 23);
+            txtRegionFact.Size = new Size(346, 23);
             txtRegionFact.TabIndex = 2;
             txtRegionFact.TextChanged += AddressFact_TextChanged;
             // 
@@ -633,16 +633,16 @@ namespace baza_uchet
             // 
             lblCityFact.Location = new Point(14, 94);
             lblCityFact.Name = "lblCityFact";
-            lblCityFact.Size = new Size(100, 23);
+            lblCityFact.Size = new Size(180, 23);
             lblCityFact.TabIndex = 3;
-            lblCityFact.Text = "Населённый пункт";
+            lblCityFact.Text = "Город/Населённый пункт";
             // 
             // txtCityFact
             // 
-            txtCityFact.Location = new Point(120, 94);
+            txtCityFact.Location = new Point(200, 94);
             txtCityFact.Name = "txtCityFact";
             txtCityFact.ReadOnly = true;
-            txtCityFact.Size = new Size(426, 23);
+            txtCityFact.Size = new Size(346, 23);
             txtCityFact.TabIndex = 4;
             txtCityFact.TextChanged += AddressFact_TextChanged;
             // 
@@ -650,16 +650,16 @@ namespace baza_uchet
             // 
             lblStreetFact.Location = new Point(14, 128);
             lblStreetFact.Name = "lblStreetFact";
-            lblStreetFact.Size = new Size(100, 23);
+            lblStreetFact.Size = new Size(180, 23);
             lblStreetFact.TabIndex = 5;
             lblStreetFact.Text = "Улица";
             // 
             // txtStreetFact
             // 
-            txtStreetFact.Location = new Point(120, 128);
+            txtStreetFact.Location = new Point(200, 128);
             txtStreetFact.Name = "txtStreetFact";
             txtStreetFact.ReadOnly = true;
-            txtStreetFact.Size = new Size(426, 23);
+            txtStreetFact.Size = new Size(346, 23);
             txtStreetFact.TabIndex = 6;
             txtStreetFact.TextChanged += AddressFact_TextChanged;
             // 
@@ -713,7 +713,7 @@ namespace baza_uchet
             // 
             // btnPickAddressFact
             // 
-            btnPickAddressFact.Location = new Point(120, 196);
+            btnPickAddressFact.Location = new Point(200, 196);
             btnPickAddressFact.Name = "btnPickAddressFact";
             btnPickAddressFact.Size = new Size(180, 32);
             btnPickAddressFact.TabIndex = 13;

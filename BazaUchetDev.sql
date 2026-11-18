@@ -531,6 +531,28 @@ BEGIN TRY
                 (CONVERT(bigint, ID) * 982451653 + 2096093937) % CONVERT(bigint, 4294967296)), 2));
     END;
 
+    IF COL_LENGTH(N'dbo.Программы обучения', N'Аббревиатура') IS NULL
+        ALTER TABLE dbo.[Программы обучения] ADD [Аббревиатура] nvarchar(16) NULL;
+
+    IF OBJECT_ID(N'dbo.НумерацияЗаявлений', N'U') IS NULL
+        CREATE TABLE dbo.[НумерацияЗаявлений]
+        (
+            [Год] int NOT NULL,
+            [Аббревиатура] nvarchar(16) NOT NULL,
+            [ПоследнийНомер] bigint NOT NULL CHECK ([ПоследнийНомер] > 0),
+            PRIMARY KEY ([Год], [Аббревиатура])
+        );
+
+    IF COL_LENGTH(N'dbo.ЗаявкиНаКурсы', N'НомерРегистрации') IS NULL
+    BEGIN
+        ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD [НомерРегистрации] nvarchar(64) NULL;
+        EXEC sys.sp_executesql N'
+            SET ANSI_NULLS, ANSI_PADDING, ANSI_WARNINGS, ARITHABORT, CONCAT_NULL_YIELDS_NULL, QUOTED_IDENTIFIER ON;
+            SET NUMERIC_ROUNDABORT OFF;
+            CREATE UNIQUE INDEX [UX_ЗаявкиНаКурсы_НомерРегистрации]
+            ON dbo.[ЗаявкиНаКурсы] ([НомерРегистрации]) WHERE [НомерРегистрации] IS NOT NULL;';
+    END;
+
     IF NOT EXISTS (SELECT 1 FROM sys.indexes
         WHERE object_id = OBJECT_ID(N'dbo.КладрНаселенныеПункты') AND name = N'IX_КладрНаселенныеПункты_Регион')
         CREATE INDEX [IX_КладрНаселенныеПункты_Регион]

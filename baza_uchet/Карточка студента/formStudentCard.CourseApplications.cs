@@ -30,6 +30,8 @@ namespace baza_uchet
                 { Name = "Basis", HeaderText = "Основание", MinimumWidth = 92, FillWeight = 30 });
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
                 { Name = "Status", HeaderText = "Статус", MinimumWidth = 115, FillWeight = 38 });
+            _courseApplications.Columns.Add(new DataGridViewCheckBoxColumn
+                { Name = "Contract", HeaderText = "Заключён договор", MinimumWidth = 108, FillWeight = 32, ReadOnly = true });
             _courseApplications.CellFormatting += FormatRecordCell;
             _courseApplications.CurrentCellChanged += (_, _) =>
             {
@@ -57,13 +59,20 @@ namespace baza_uchet
             _examScores.Columns.Add(new DataGridViewTextBoxColumn { Name = "SubjectId", Visible = false, ReadOnly = true });
             _examScores.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Предмет", ReadOnly = true, FillWeight = 75 });
             _examScores.Columns.Add(new DataGridViewTextBoxColumn
-                { Name = "Score", HeaderText = "Балл", FillWeight = 25, SortMode = DataGridViewColumnSortMode.NotSortable });
-            _examScores.Columns["Score"].DefaultCellStyle.BackColor = Color.FromArgb(241, 250, 245);
+                { Name = "Score", HeaderText = "Баллы · 0–100", MinimumWidth = 140, FillWeight = 25,
+                    SortMode = DataGridViewColumnSortMode.NotSortable, ReadOnly = false });
+            var scoreColumn = _examScores.Columns["Score"];
+            scoreColumn.HeaderCell.Style.BackColor = Color.FromArgb(252, 228, 167);
+            scoreColumn.DefaultCellStyle.BackColor = Color.FromArgb(255, 245, 212);
+            scoreColumn.DefaultCellStyle.SelectionBackColor = Color.FromArgb(253, 225, 150);
+            scoreColumn.DefaultCellStyle.SelectionForeColor = GridStyle.HeaderText;
+            scoreColumn.DefaultCellStyle.Alignment = DataGridViewContentAlignment.MiddleCenter;
             GridStyle.ApplyAccentButton(_saveExamScores, GridStyle.ApplicationAccent);
             _saveExamScores.Click += SaveExamScores;
             var examActions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(0, 4, 0, 0) };
             examActions.Controls.Add(_saveExamScores);
             _examPanel.BackColor = GridStyle.ExamBack;
+            _examPanel.ForeColor = GridStyle.HeaderText;
             _examMessage.Padding = new Padding(0, 0, 0, 5);
             _examPanel.Controls.Add(_examScores);
             _examPanel.Controls.Add(examActions);
@@ -102,7 +111,7 @@ namespace baza_uchet
             {
                 "Status" => GridStyle.StatusColors(e.Value as string),
                 "Basis" when e.Value as string == "Внебюджет" =>
-                    (GridStyle.ContractBack, Color.FromArgb(75, 50, 99)),
+                    (GridStyle.ContractBack, GridStyle.HeaderText),
                 _ => null
             };
             if (colors is { } palette && e.CellStyle is { } style)
@@ -136,9 +145,13 @@ namespace baza_uchet
 
                 using var connection = new SqlConnection(DbConfig.ConnectionString);
                 using var command = new SqlCommand(@"
-                    SELECT з.ID, з.[Номер], з.[ДатаСоздания], к.[Название], з.[Внебюджет], з.[Статус]
+                    SELECT з.ID, COALESCE(з.[НомерРегистрации], з.[Номер]), з.[ДатаСоздания],
+                        к.[Название], з.[Внебюджет], з.[Статус],
+                        CAST(CASE WHEN д.[Дата] IS NOT NULL AND NULLIF(д.[Номер], N'') IS NOT NULL
+                            THEN 1 ELSE 0 END AS bit)
                     FROM dbo.[ЗаявкиНаКурсы] з
                     JOIN dbo.[Программы обучения] к ON к.ID = з.[НаправлениеId]
+                    LEFT JOIN dbo.[ДоговорыНаКурсы] д ON д.[ЗаявкаId] = з.ID
                     WHERE з.[СтудентId] = @student
                     ORDER BY з.[ДатаСоздания] DESC, з.ID DESC", connection);
                 command.Parameters.Add("@student", SqlDbType.Int).Value = studentId;
@@ -149,7 +162,7 @@ namespace baza_uchet
                 {
                     int id = reader.GetInt32(0);
                     int row = _courseApplications.Rows.Add(id, reader.GetString(1), reader.GetDateTime(2), reader.GetString(3),
-                        reader.GetBoolean(4) ? "Внебюджет" : "Бюджет", reader.GetString(5));
+                        reader.GetBoolean(4) ? "Внебюджет" : "Бюджет", reader.GetString(5), reader.GetBoolean(6));
                     if (id == preferredApplicationId)
                         activeRow = row;
                 }
@@ -178,7 +191,7 @@ namespace baza_uchet
             _examDirectionId = null;
             _saveExamScores.Enabled = false;
             _examPanel.Text = "Вступительные испытания";
-            _examMessage.Text = "Выберите заявление.";
+            _examMessage.Text = "Выберите заявление в верхней таблице, чтобы внести баллы.";
             if (SelectedCourseApplicationId is not int applicationId || _studentId is not int studentId)
                 return;
 
@@ -207,7 +220,7 @@ namespace baza_uchet
                 }
                 _saveExamScores.Enabled = _examDirectionId.HasValue;
                 _examMessage.Text = _examDirectionId.HasValue
-                    ? "Введите балл от 0 до 100 или оставьте ячейку пустой."
+                    ? "Нажмите на жёлтую ячейку, введите балл от 0 до 100 и нажмите «Сохранить баллы»."
                     : "Добавьте предметы в справочнике «Направления».";
             }
             catch (SqlException)

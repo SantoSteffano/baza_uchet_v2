@@ -15,6 +15,35 @@ namespace baza_uchet
             _studentId = studentId;
             _presetGroupId = groupId;
             _documentId = documentId;
+            InitializeDocumentLayout();
+        }
+
+        private void InitializeDocumentLayout()
+        {
+            Text = _documentId.HasValue ? "Документ" : "Добавить документ";
+            ClientSize = new Size(595, 480);
+            BackColor = GridStyle.PageBack;
+            Padding = new Padding(12);
+            var category = new GroupBox
+                { Text = "Категория документа", AutoSize = true, Dock = DockStyle.Top };
+            var details = new GroupBox
+                { Text = "Реквизиты документа", AutoSize = true, Dock = DockStyle.Top };
+            GridStyle.FillFieldSection(category, 152, (lblGroup, cmbGroup), (lblDocType, cmbDocType));
+            GridStyle.FillFieldSection(details, 152, (lblSeries, txtSeries), (lblNumber, txtNumber),
+                (lblDate, dtpDate), (lblIssuedBy, txtIssuedBy), (lblDeptCode, txtDeptCode),
+                (lblIssuePlace, txtIssuePlace), (lblStatus, cmbStatus));
+            var body = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
+            body.Controls.Add(details);
+            body.Controls.Add(category);
+
+            var actions = new FlowLayoutPanel
+                { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 8, 0, 0) };
+            GridStyle.ApplyAccentButton(btnSave, GridStyle.ApplicationAccent);
+            actions.Controls.Add(btnSave);
+            actions.Controls.Add(btnCancel);
+            Controls.Add(body);
+            Controls.Add(actions);
+            ApplyGroupLayout(0);
         }
 
         private void formDocumentDetail_Load(object sender, EventArgs e)

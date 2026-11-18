@@ -13,6 +13,39 @@ namespace baza_uchet
             InitializeComponent();
             _studentId = studentId;
             _familyMemberId = familyMemberId;
+            InitializeFamilyLayout();
+        }
+
+        private void InitializeFamilyLayout()
+        {
+            Text = _familyMemberId.HasValue ? "Родственник" : "Добавить родственника";
+            BackColor = GridStyle.PageBack;
+            GridStyle.ApplyAccentButton(btnSave, GridStyle.ApplicationAccent);
+            tabDocuments.BackColor = Color.White;
+            tabAddress.BackColor = GridStyle.PageBack;
+            grpAddress.BackColor = GridStyle.HeaderBack;
+            grpAddressFact.BackColor = Color.White;
+            lblRole.Text = "Кем приходится";
+            lblDocType.Text = "Вид документа";
+
+            var identity = new GroupBox { Text = "Фамилия, имя, отчество", Dock = DockStyle.Fill };
+            var details = new GroupBox { Text = "Данные родственника", Dock = DockStyle.Fill };
+            GridStyle.FillFieldSection(identity, 82, (lblSurname, txtSurname),
+                (lblFirstName, txtFirstName), (lblPatronymic, txtPatronymic));
+            GridStyle.FillFieldSection(details, 117, (lblRole, cmbRole),
+                (lblPhone, txtPhone), (lblFullName, txtFullName));
+            var personal = new TableLayoutPanel
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                Location = new Point(14, 10), Size = new Size(600, 136), ColumnCount = 2, RowCount = 1
+            };
+            personal.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 48));
+            personal.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 52));
+            personal.Controls.Add(identity, 0, 0);
+            personal.Controls.Add(details, 1, 0);
+            tabControl1.Top = 156;
+            tabControl1.Height = 448;
+            Controls.Add(personal);
         }
 
         private void formFamilyMember_Load(object sender, EventArgs e)

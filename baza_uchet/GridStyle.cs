@@ -2,13 +2,13 @@ namespace baza_uchet
 {
     internal static class GridStyle
     {
-        public static readonly Color HeaderBack = Color.FromArgb(230, 238, 245);
-        public static readonly Color HeaderText = Color.FromArgb(30, 50, 70);
-        public static readonly Color PageBack = Color.FromArgb(244, 245, 247);
+        public static readonly Color HeaderBack = Color.FromArgb(231, 239, 248);
+        public static readonly Color HeaderText = Color.FromArgb(23, 53, 84);
+        public static readonly Color PageBack = Color.FromArgb(244, 247, 250);
         public static readonly Color Accent = Color.FromArgb(0, 120, 215);
-        public static readonly Color ApplicationAccent = Color.FromArgb(16, 104, 89);
-        public static readonly Color ExamBack = Color.FromArgb(234, 246, 240);
-        public static readonly Color ContractBack = Color.FromArgb(246, 240, 250);
+        public static readonly Color ApplicationAccent = Color.FromArgb(36, 76, 123);
+        public static readonly Color ExamBack = Color.FromArgb(255, 247, 222);
+        public static readonly Color ContractBack = Color.FromArgb(234, 242, 251);
 
         public static void ApplyGrid(DataGridView grid)
         {
@@ -43,11 +43,41 @@ namespace baza_uchet
             ApplyGrid(grid);
             grid.AutoGenerateColumns = false;
             grid.EnableHeadersVisualStyles = false;
-            grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(237, 240, 243);
-            grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(38, 46, 55);
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(221, 232, 234);
-            grid.DefaultCellStyle.SelectionForeColor = Color.FromArgb(30, 43, 47);
+            grid.ColumnHeadersDefaultCellStyle.BackColor = HeaderBack;
+            grid.ColumnHeadersDefaultCellStyle.ForeColor = HeaderText;
+            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(218, 232, 249);
+            grid.DefaultCellStyle.SelectionForeColor = HeaderText;
             grid.RowTemplate.Height = 32;
+        }
+
+        public static Label CreateHint(string text) => new()
+        {
+            Text = text, Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(8),
+            BackColor = HeaderBack, ForeColor = HeaderText
+        };
+
+        public static void FillFieldSection(GroupBox section, int labelWidth, params (Label Label, Control Field)[] fields)
+        {
+            section.BackColor = Color.White;
+            section.ForeColor = HeaderText;
+            section.Padding = new Padding(12, 8, 12, 12);
+            var layout = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, labelWidth));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            foreach (var (label, field) in fields)
+            {
+                int row = layout.RowCount++;
+                layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+                label.AutoSize = true;
+                label.Anchor = AnchorStyles.Left;
+                label.Margin = new Padding(0, 4, 6, 4);
+                field.Dock = DockStyle.Fill;
+                field.Margin = new Padding(0, 4, 0, 4);
+                field.ForeColor = SystemColors.WindowText;
+                layout.Controls.Add(label, 0, row);
+                layout.Controls.Add(field, 1, row);
+            }
+            section.Controls.Add(layout);
         }
 
         public static (Color Background, Color Text)? StatusColors(string? status) => status switch

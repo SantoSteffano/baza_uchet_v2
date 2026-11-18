@@ -28,7 +28,7 @@ namespace baza_uchet
             Dock = DockStyle.Fill;
             AutoScroll = true;
             Padding = new Padding(10);
-            BackColor = GridStyle.ContractBack;
+            BackColor = GridStyle.PageBack;
             _date.Checked = false;
             AddEstimate(0, "Не выбрана");
             _estimate.SelectedIndex = 0;
@@ -45,16 +45,24 @@ namespace baza_uchet
             AddField(requisites, "БИК", _bik);
             _company.Controls.Add(requisites);
 
-            var layout = CreateFieldsLayout();
-            AddField(layout, "Номер договора", _number);
-            AddField(layout, "Дата договора", _date);
-            AddField(layout, "Сумма за обучение, ₽", _tuitionAmount);
-            AddField(layout, "Смета", _estimate);
-            AddField(layout, "С кем заключён договор", _payerType);
-            AddField(layout, _relativeLabel, _relative);
-            layout.Controls.Add(_company, 0, layout.RowCount++);
-            layout.SetColumnSpan(_company, 2);
-            Controls.Add(layout);
+            var contract = new GroupBox { Text = "Реквизиты и оплата", AutoSize = true, Dock = DockStyle.Top };
+            GridStyle.FillFieldSection(contract, 168, (new Label { Text = "Номер договора" }, _number),
+                (new Label { Text = "Дата договора" }, _date), (new Label { Text = "Сумма за обучение, ₽" }, _tuitionAmount),
+                (new Label { Text = "Смета" }, _estimate));
+            var customer = new GroupBox
+            {
+                Text = "Заказчик", AutoSize = true, Dock = DockStyle.Top,
+                BackColor = Color.White, ForeColor = GridStyle.HeaderText, Padding = new Padding(12)
+            };
+            var customerFields = CreateFieldsLayout();
+            AddField(customerFields, "С кем заключён договор", _payerType);
+            AddField(customerFields, _relativeLabel, _relative);
+            customerFields.Controls.Add(_company, 0, customerFields.RowCount++);
+            customerFields.SetColumnSpan(_company, 2);
+            customer.Controls.Add(customerFields);
+            Controls.Add(customer);
+            Controls.Add(contract);
+            Controls.Add(GridStyle.CreateHint("После сохранения номера и даты в списке отметится «Заключён договор»."));
 
             _payerType.SelectedIndexChanged += (_, _) => UpdatePayerFields();
             _payerType.SelectedIndex = 0;

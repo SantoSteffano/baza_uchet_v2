@@ -16,8 +16,43 @@ namespace baza_uchet
         {
             InitializeComponent();
             _studentId = studentId;
+            InitializeEducationLayout();
             InitializeDocumentsAndFamily();
             InitializeCourseApplications();
+        }
+
+        private void InitializeEducationLayout()
+        {
+            tabPage5.Text = "Учёба";
+            tabPage5.BackColor = GridStyle.PageBack;
+            tabPage5.AutoScroll = true;
+            tabPage5.Padding = new Padding(12);
+            lblInstitution.Text = "Название";
+            lblInstitutionType.Text = "Тип заведения";
+            grpEducation.Text = "Учебное заведение";
+            var document = new GroupBox { Text = "Документ об образовании" };
+            GridStyle.FillFieldSection(grpEducation, 133,
+                (lblInstitution, txtInstitution), (lblInstitutionType, cmbInstitutionType), (lblCountry, cmbCountry),
+                (lblLanguage, cmbLanguage), (lblEducationType, cmbEducationType));
+            GridStyle.FillFieldSection(document, 117,
+                (lblEduDocType, cmbEduDocType), (lblSeries, txtSeries), (lblNumber, txtNumber), (lblIssueDate, dtpIssueDate));
+
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 1,
+                MinimumSize = new Size(660, 0)
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+            foreach (GroupBox section in new[] { grpEducation, document })
+            {
+                section.Dock = DockStyle.Fill;
+                section.AutoSize = true;
+                section.AutoSizeMode = AutoSizeMode.GrowAndShrink;
+            }
+            layout.Controls.Add(grpEducation, 0, 0);
+            layout.Controls.Add(document, 1, 0);
+            tabPage5.Controls.Add(layout);
         }
 
         private void InitializeDocumentsAndFamily()
@@ -70,6 +105,8 @@ namespace baza_uchet
             _family.CurrentCellChanged += (_, _) => openRelative.Enabled = deleteRelative.Enabled = SelectedFamilyMemberId.HasValue;
             _family.DataBindingComplete += (_, _) => openRelative.Enabled = deleteRelative.Enabled = SelectedFamilyMemberId.HasValue;
             AddRecordTable(tabPage3, _family, addRelative, openRelative, deleteRelative);
+            tabPage3.Controls.Add(GridStyle.CreateHint(
+                "Если родитель или опекун будет заказчиком по договору, сначала добавьте его здесь."));
         }
 
         private int? SelectedFamilyMemberId =>
