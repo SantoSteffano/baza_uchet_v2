@@ -101,20 +101,7 @@
             txtApartmentFact = new TextBox();
             btnPickAddressFact = new Button();
             tabPage6 = new TabPage();
-            lvDocuments = new ListView();
-            colDocType = new ColumnHeader();
-            colSeriesNumber = new ColumnHeader();
-            colDate = new ColumnHeader();
-            colStatus = new ColumnHeader();
-            btnAddDocument = new Button();
-            btnDeleteDocument = new Button();
             tabPage3 = new TabPage();
-            lvFamily = new ListView();
-            colRole = new ColumnHeader();
-            colFullName = new ColumnHeader();
-            colFamilyPhone = new ColumnHeader();
-            btnAddFamily = new Button();
-            btnDeleteFamily = new Button();
             tabPage4 = new TabPage();
             btnBackCard = new Button();
             btnPrintCard = new Button();
@@ -914,161 +901,29 @@
             // tabPage6
             // 
             tabPage6.BackColor = Color.FromArgb(244, 245, 247);
-            tabPage6.Controls.Add(lvDocuments);
-            tabPage6.Controls.Add(btnAddDocument);
-            tabPage6.Controls.Add(btnDeleteDocument);
             tabPage6.Location = new Point(4, 24);
             tabPage6.Name = "tabPage6";
             tabPage6.Size = new Size(828, 479);
             tabPage6.TabIndex = 5;
             tabPage6.Text = "Документы";
             // 
-            // lvDocuments
-            // 
-            lvDocuments.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            lvDocuments.BackColor = Color.White;
-            lvDocuments.BorderStyle = BorderStyle.FixedSingle;
-            lvDocuments.Columns.AddRange(new ColumnHeader[] { colDocType, colSeriesNumber, colDate, colStatus });
-            lvDocuments.Font = new Font("Segoe UI", 10.5F);
-            lvDocuments.FullRowSelect = true;
-            lvDocuments.GridLines = true;
-            lvDocuments.Location = new Point(16, 16);
-            lvDocuments.MultiSelect = false;
-            lvDocuments.Name = "lvDocuments";
-            lvDocuments.OwnerDraw = true;
-            lvDocuments.Size = new Size(796, 403);
-            lvDocuments.TabIndex = 0;
-            lvDocuments.UseCompatibleStateImageBehavior = false;
-            lvDocuments.View = View.Details;
-            lvDocuments.DrawColumnHeader += lvDocuments_DrawColumnHeader;
-            lvDocuments.DrawItem += lvDocuments_DrawItem;
-            lvDocuments.DrawSubItem += lvDocuments_DrawSubItem;
-            lvDocuments.MouseDoubleClick += lvDocuments_MouseDoubleClick;
-            lvDocuments.Resize += lvDocuments_Resize;
-            // 
-            // colDocType
-            // 
-            colDocType.Text = "Вид документа";
-            colDocType.Width = 260;
-            // 
-            // colSeriesNumber
-            // 
-            colSeriesNumber.Text = "Серия и номер";
-            colSeriesNumber.Width = 180;
-            // 
-            // colDate
-            // 
-            colDate.Text = "Дата";
-            colDate.Width = 120;
-            // 
-            // colStatus
-            // 
-            colStatus.Text = "Статус";
-            colStatus.Width = 150;
-            // 
-            // btnAddDocument
-            // 
-            btnAddDocument.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnAddDocument.Location = new Point(16, 431);
-            btnAddDocument.Name = "btnAddDocument";
-            btnAddDocument.Size = new Size(115, 40);
-            btnAddDocument.TabIndex = 1;
-            btnAddDocument.Text = "Добавить";
-            btnAddDocument.UseVisualStyleBackColor = true;
-            btnAddDocument.Click += btnAddDocument_Click;
-            // 
-            // btnDeleteDocument
-            // 
-            btnDeleteDocument.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnDeleteDocument.Location = new Point(137, 431);
-            btnDeleteDocument.Name = "btnDeleteDocument";
-            btnDeleteDocument.Size = new Size(115, 40);
-            btnDeleteDocument.TabIndex = 2;
-            btnDeleteDocument.Text = "Удалить";
-            btnDeleteDocument.UseVisualStyleBackColor = true;
-            btnDeleteDocument.Click += btnDeleteDocument_Click;
-            // 
             // tabPage3
             //
             tabPage3.BackColor = Color.FromArgb(244, 245, 247);
-            tabPage3.Controls.Add(lvFamily);
-            tabPage3.Controls.Add(btnAddFamily);
-            tabPage3.Controls.Add(btnDeleteFamily);
             tabPage3.Location = new Point(4, 24);
             tabPage3.Name = "tabPage3";
             tabPage3.Size = new Size(828, 479);
             tabPage3.TabIndex = 2;
             tabPage3.Text = "Семья";
-            tabPage3.UseVisualStyleBackColor = true;
-            //
-            // lvFamily
-            //
-            lvFamily.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
-            lvFamily.BackColor = Color.White;
-            lvFamily.BorderStyle = BorderStyle.FixedSingle;
-            lvFamily.Columns.AddRange(new ColumnHeader[] { colRole, colFullName, colFamilyPhone });
-            lvFamily.Font = new Font("Segoe UI", 10.5F);
-            lvFamily.FullRowSelect = true;
-            lvFamily.GridLines = true;
-            lvFamily.Location = new Point(16, 16);
-            lvFamily.MultiSelect = false;
-            lvFamily.Name = "lvFamily";
-            lvFamily.OwnerDraw = true;
-            lvFamily.Size = new Size(796, 403);
-            lvFamily.TabIndex = 0;
-            lvFamily.UseCompatibleStateImageBehavior = false;
-            lvFamily.View = View.Details;
-            lvFamily.DrawColumnHeader += lvFamily_DrawColumnHeader;
-            lvFamily.DrawItem += lvFamily_DrawItem;
-            lvFamily.DrawSubItem += lvFamily_DrawSubItem;
-            lvFamily.MouseDoubleClick += lvFamily_MouseDoubleClick;
-            lvFamily.Resize += lvFamily_Resize;
-            //
-            // colRole
-            //
-            colRole.Text = "Роль";
-            colRole.Width = 150;
-            //
-            // colFullName
-            //
-            colFullName.Text = "ФИО";
-            colFullName.Width = 400;
-            //
-            // colFamilyPhone
-            //
-            colFamilyPhone.Text = "Телефон";
-            colFamilyPhone.Width = 200;
-            //
-            // btnAddFamily
-            //
-            btnAddFamily.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnAddFamily.Location = new Point(16, 431);
-            btnAddFamily.Name = "btnAddFamily";
-            btnAddFamily.Size = new Size(115, 40);
-            btnAddFamily.TabIndex = 1;
-            btnAddFamily.Text = "Добавить";
-            btnAddFamily.UseVisualStyleBackColor = true;
-            btnAddFamily.Click += btnAddFamily_Click;
-            //
-            // btnDeleteFamily
-            //
-            btnDeleteFamily.Anchor = AnchorStyles.Bottom | AnchorStyles.Left;
-            btnDeleteFamily.Location = new Point(137, 431);
-            btnDeleteFamily.Name = "btnDeleteFamily";
-            btnDeleteFamily.Size = new Size(115, 40);
-            btnDeleteFamily.TabIndex = 2;
-            btnDeleteFamily.Text = "Удалить";
-            btnDeleteFamily.UseVisualStyleBackColor = true;
-            btnDeleteFamily.Click += btnDeleteFamily_Click;
             //
             // tabPage4
             // 
+            tabPage4.BackColor = Color.FromArgb(244, 245, 247);
             tabPage4.Location = new Point(4, 24);
             tabPage4.Name = "tabPage4";
             tabPage4.Size = new Size(828, 479);
             tabPage4.TabIndex = 3;
             tabPage4.Text = "Заявления";
-            tabPage4.UseVisualStyleBackColor = true;
             // 
             // btnBackCard
             // 
@@ -1192,12 +1047,6 @@
         private TextBox txtApartmentFact;
         private Button btnPickAddressFact;
         private TabPage tabPage3;
-        private ListView lvFamily;
-        private ColumnHeader colRole;
-        private ColumnHeader colFullName;
-        private ColumnHeader colFamilyPhone;
-        private Button btnAddFamily;
-        private Button btnDeleteFamily;
         private TabPage tabPage4;
         private Button btnBackCard;
         private Button btnPrintCard;
@@ -1252,12 +1101,5 @@
         private TextBox txtNumber;
         private Label lblIssueDate;
         private DateTimePicker dtpIssueDate;
-        private ListView lvDocuments;
-        private ColumnHeader colDocType;
-        private ColumnHeader colSeriesNumber;
-        private ColumnHeader colDate;
-        private ColumnHeader colStatus;
-        private Button btnAddDocument;
-        private Button btnDeleteDocument;
     }
 }

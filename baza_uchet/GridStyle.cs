@@ -38,9 +38,10 @@ namespace baza_uchet
             grid.DefaultCellStyle.SelectionForeColor = Color.White;
         }
 
-        public static void ApplyApplicationGrid(DataGridView grid)
+        public static void ApplyCardGrid(DataGridView grid)
         {
             ApplyGrid(grid);
+            grid.AutoGenerateColumns = false;
             grid.EnableHeadersVisualStyles = false;
             grid.ColumnHeadersDefaultCellStyle.BackColor = Color.FromArgb(237, 240, 243);
             grid.ColumnHeadersDefaultCellStyle.ForeColor = Color.FromArgb(38, 46, 55);

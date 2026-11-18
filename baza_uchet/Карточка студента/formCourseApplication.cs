@@ -175,7 +175,7 @@ namespace baza_uchet
 
             using var contract = new SqlCommand(@"
                 SELECT [Номер], [Дата], [СметаId], [ТипЗаказчика], [РодительId], [Наименование],
-                    [ИНН], [КПП], [ОГРН], [ЮридическийАдрес], [РасчётныйСчёт], [БИК]
+                    [ИНН], [КПП], [ОГРН], [ЮридическийАдрес], [РасчётныйСчёт], [БИК], [СуммаОбучения]
                 FROM dbo.[ДоговорыНаКурсы] WHERE [ЗаявкаId] = @id AND [СтудентId] = @student", connection);
             contract.Parameters.Add("@id", SqlDbType.Int).Value = applicationId;
             contract.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
@@ -186,6 +186,7 @@ namespace baza_uchet
             _hasStoredContract = true;
             _contractFields.LoadValues(new CourseContractFields.Contract(
                 ReadText(data, 0), data.IsDBNull(1) ? null : data.GetDateTime(1),
+                data.IsDBNull(12) ? null : data.GetDecimal(12),
                 data.IsDBNull(2) ? null : data.GetInt32(2), (CourseContractFields.PayerType)data.GetByte(3),
                 data.IsDBNull(4) ? null : data.GetInt32(4), ReadText(data, 5), ReadText(data, 6), ReadText(data, 7),
                 ReadText(data, 8), ReadText(data, 9), ReadText(data, 10), ReadText(data, 11)));
@@ -263,19 +264,23 @@ namespace baza_uchet
         private void SaveContract(SqlConnection connection, SqlTransaction transaction, int id, CourseContractFields.Contract contract)
         {
             using var command = new SqlCommand(@"
-                UPDATE dbo.[ДоговорыНаКурсы] SET [Номер] = @number, [Дата] = @date, [СметаId] = @estimate,
+                UPDATE dbo.[ДоговорыНаКурсы] SET [Номер] = @number, [Дата] = @date, [СуммаОбучения] = @tuition, [СметаId] = @estimate,
                     [ТипЗаказчика] = @payer, [РодительId] = @relative, [Наименование] = @company, [ИНН] = @inn,
                     [КПП] = @kpp, [ОГРН] = @ogrn, [ЮридическийАдрес] = @address, [РасчётныйСчёт] = @account, [БИК] = @bik
                 WHERE [ЗаявкаId] = @id;
                 IF @@ROWCOUNT = 0
-                    INSERT INTO dbo.[ДоговорыНаКурсы] ([ЗаявкаId], [СтудентId], [Номер], [Дата], [СметаId],
+                    INSERT INTO dbo.[ДоговорыНаКурсы] ([ЗаявкаId], [СтудентId], [Номер], [Дата], [СуммаОбучения], [СметаId],
                         [ТипЗаказчика], [РодительId], [Наименование], [ИНН], [КПП], [ОГРН],
                         [ЮридическийАдрес], [РасчётныйСчёт], [БИК])
-                    VALUES (@id, @student, @number, @date, @estimate, @payer, @relative,
+                    VALUES (@id, @student, @number, @date, @tuition, @estimate, @payer, @relative,
                         @company, @inn, @kpp, @ogrn, @address, @account, @bik);", connection, transaction);
             command.Parameters.Add("@id", SqlDbType.Int).Value = id;
             command.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
             command.Parameters.Add("@date", SqlDbType.Date).Value = (object?)contract.Date ?? DBNull.Value;
+            var tuition = command.Parameters.Add("@tuition", SqlDbType.Decimal);
+            tuition.Precision = 12;
+            tuition.Scale = 2;
+            tuition.Value = (object?)contract.TuitionAmount ?? DBNull.Value;
             command.Parameters.Add("@estimate", SqlDbType.Int).Value = (object?)contract.EstimateId ?? DBNull.Value;
             command.Parameters.Add("@payer", SqlDbType.TinyInt).Value = (byte)contract.Payer;
             command.Parameters.Add("@relative", SqlDbType.Int).Value = (object?)contract.RelativeId ?? DBNull.Value;

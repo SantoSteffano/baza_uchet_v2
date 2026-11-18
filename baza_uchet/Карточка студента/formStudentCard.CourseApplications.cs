@@ -11,7 +11,7 @@ namespace baza_uchet
         {
             Text = "Вступительные испытания", Dock = DockStyle.Fill, Padding = new Padding(10)
         };
-        private readonly Button _editCourseApplication = new() { Text = "Открыть", AutoSize = true, Enabled = false };
+        private readonly Button _editCourseApplication = new() { Text = "Открыть", Enabled = false };
         private readonly Button _saveExamScores = new() { Text = "Сохранить баллы", AutoSize = true, Enabled = false };
         private readonly Label _examMessage = new() { Dock = DockStyle.Top, AutoSize = true };
         private bool _loadingCourseApplications;
@@ -19,9 +19,6 @@ namespace baza_uchet
 
         private void InitializeCourseApplications()
         {
-            GridStyle.ApplyApplicationGrid(_courseApplications);
-            _courseApplications.Dock = DockStyle.Fill;
-            _courseApplications.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
                 { Name = "ID", Visible = false });
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
@@ -33,7 +30,7 @@ namespace baza_uchet
                 { Name = "Basis", HeaderText = "Основание", MinimumWidth = 92, FillWeight = 30 });
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
                 { Name = "Status", HeaderText = "Статус", MinimumWidth = 115, FillWeight = 38 });
-            _courseApplications.CellFormatting += FormatApplicationCell;
+            _courseApplications.CellFormatting += FormatRecordCell;
             _courseApplications.CurrentCellChanged += (_, _) =>
             {
                 _editCourseApplication.Enabled = SelectedCourseApplicationId.HasValue;
@@ -46,24 +43,14 @@ namespace baza_uchet
                     OpenCourseApplication(id);
             };
 
-            var add = new Button { Text = "Добавить заявление", AutoSize = true };
-            GridStyle.ApplyAccentButton(add, GridStyle.ApplicationAccent);
+            var add = new Button { Text = "Добавить заявление" };
             add.Click += (_, _) => OpenCourseApplication();
             _editCourseApplication.Click += (_, _) =>
             {
                 if (SelectedCourseApplicationId is int applicationId)
                     OpenCourseApplication(applicationId);
             };
-            var actions = new FlowLayoutPanel
-                { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 3, 0, 5) };
-            actions.Controls.AddRange(new Control[] { add, _editCourseApplication });
-            var heading = new Label
-            {
-                Text = "Заявления на подготовительные курсы", Dock = DockStyle.Top, AutoSize = true,
-                Font = new Font(Font, FontStyle.Bold)
-            };
-
-            GridStyle.ApplyApplicationGrid(_examScores);
+            GridStyle.ApplyCardGrid(_examScores);
             _examScores.Dock = DockStyle.Fill;
             _examScores.ReadOnly = false;
             _examScores.EditMode = DataGridViewEditMode.EditOnEnter;
@@ -91,9 +78,7 @@ namespace baza_uchet
                 Panel1MinSize = 105,
                 Panel2MinSize = 110
             };
-            panels.Panel1.Controls.Add(_courseApplications);
-            panels.Panel1.Controls.Add(actions);
-            panels.Panel1.Controls.Add(heading);
+            AddRecordTable(panels.Panel1, _courseApplications, add, _editCourseApplication);
             panels.Panel2.Controls.Add(_examPanel);
             tabPage4.Padding = new Padding(10);
             tabPage4.Controls.Add(panels);
@@ -107,9 +92,12 @@ namespace baza_uchet
         private int? SelectedCourseApplicationId =>
             _courseApplications.CurrentRow?.Cells["ID"].Value is int id ? id : null;
 
-        private void FormatApplicationCell(object? sender, DataGridViewCellFormattingEventArgs e)
+        private static void FormatRecordCell(object? sender, DataGridViewCellFormattingEventArgs e)
         {
-            string column = _courseApplications.Columns[e.ColumnIndex].Name;
+            if (sender is not DataGridView grid || e.ColumnIndex < 0)
+                return;
+
+            string column = grid.Columns[e.ColumnIndex].Name;
             (Color Background, Color Text)? colors = column switch
             {
                 "Status" => GridStyle.StatusColors(e.Value as string),
@@ -179,6 +167,7 @@ namespace baza_uchet
             finally
             {
                 _loadingCourseApplications = false;
+                _editCourseApplication.Enabled = SelectedCourseApplicationId.HasValue;
                 LoadExamScores();
             }
         }

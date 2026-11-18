@@ -517,6 +517,11 @@ BEGIN TRY
             );';
     END;
 
+    IF COL_LENGTH(N'dbo.ДоговорыНаКурсы', N'СуммаОбучения') IS NULL
+        EXEC sys.sp_executesql N'
+            ALTER TABLE dbo.[ДоговорыНаКурсы] ADD [СуммаОбучения] decimal(12, 2) NULL
+                CONSTRAINT [CK_ДоговорыНаКурсы_СуммаОбучения] CHECK ([СуммаОбучения] > 0);';
+
     IF COL_LENGTH(N'dbo.ЗаявкиНаКурсы', N'Номер') IS NULL
     BEGIN
         -- Нечётный множитель переставляет 32-битные значения ID без повторов.

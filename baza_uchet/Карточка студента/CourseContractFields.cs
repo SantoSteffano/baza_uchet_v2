@@ -1,9 +1,15 @@
+using System.Globalization;
+
 namespace baza_uchet
 {
     internal sealed class CourseContractFields : UserControl
     {
+        private const decimal MaxTuitionAmount = 9_999_999_999.99m;
+        private static readonly CultureInfo AmountCulture = CultureInfo.GetCultureInfo("ru-RU");
         private readonly TextBox _number = new() { MaxLength = 50 };
         private readonly DateTimePicker _date = new() { Format = DateTimePickerFormat.Short, ShowCheckBox = true };
+        private readonly TextBox _tuitionAmount = new()
+            { MaxLength = 24, PlaceholderText = "0,00", TextAlign = HorizontalAlignment.Right };
         private readonly ComboBox _payerType = new() { DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly ComboBox _relative = new() { DropDownStyle = ComboBoxStyle.DropDownList };
         private readonly ComboBox _estimate = new() { DropDownStyle = ComboBoxStyle.DropDownList };
@@ -42,6 +48,7 @@ namespace baza_uchet
             var layout = CreateFieldsLayout();
             AddField(layout, "Номер договора", _number);
             AddField(layout, "Дата договора", _date);
+            AddField(layout, "Сумма за обучение, ₽", _tuitionAmount);
             AddField(layout, "Смета", _estimate);
             AddField(layout, "С кем заключён договор", _payerType);
             AddField(layout, _relativeLabel, _relative);
@@ -63,6 +70,7 @@ namespace baza_uchet
             if (contract.Date is DateTime date)
                 _date.Value = date;
             _date.Checked = contract.Date.HasValue;
+            _tuitionAmount.Text = contract.TuitionAmount?.ToString("N2", AmountCulture) ?? "";
             _estimate.SelectedItem = _estimate.Items.Cast<CourseLookupItem>()
                 .FirstOrDefault(estimate => estimate.Id == (contract.EstimateId ?? 0));
             _payerType.SelectedIndex = (int)contract.Payer;
@@ -93,8 +101,8 @@ namespace baza_uchet
                 throw new ArgumentException("Выберите родителя на вкладке «Договор». При необходимости добавьте его в разделе «Семья».");
 
             bool legalEntity = payer == PayerType.Company;
-            return new Contract(
-                EmptyAsNull(_number.Text), _date.Checked ? _date.Value.Date : null, estimateId, payer,
+            var contract = new Contract(
+                EmptyAsNull(_number.Text), _date.Checked ? _date.Value.Date : null, ReadTuitionAmount(), estimateId, payer,
                 payer == PayerType.Relative ? relativeId : null,
                 legalEntity ? EmptyAsNull(_companyName.Text) : null,
                 legalEntity ? EmptyAsNull(_inn.Text) : null,
@@ -103,6 +111,22 @@ namespace baza_uchet
                 legalEntity ? EmptyAsNull(_legalAddress.Text) : null,
                 legalEntity ? EmptyAsNull(_bankAccount.Text) : null,
                 legalEntity ? EmptyAsNull(_bik.Text) : null);
+
+            if (contract.HasDetails && !contract.TuitionAmount.HasValue)
+                throw new ArgumentException("Укажите сумму за обучение на вкладке «Договор».");
+            return contract;
+        }
+
+        private decimal? ReadTuitionAmount()
+        {
+            if (string.IsNullOrWhiteSpace(_tuitionAmount.Text))
+                return null;
+
+            string value = _tuitionAmount.Text.Trim().Replace(" ", "").Replace("\u00a0", "").Replace("\u202f", "").Replace(',', '.');
+            if (!decimal.TryParse(value, NumberStyles.AllowDecimalPoint, CultureInfo.InvariantCulture, out decimal amount) ||
+                amount < 0.01m || amount > MaxTuitionAmount || decimal.Round(amount, 2) != amount)
+                throw new ArgumentException("Введите сумму от 0,01 до 9 999 999 999,99 ₽ с точностью до копеек.");
+            return amount;
         }
 
         private void UpdatePayerFields()
@@ -140,11 +164,12 @@ namespace baza_uchet
         internal enum PayerType : byte { Applicant, Relative, Company }
 
         internal sealed record Contract(
-            string? Number, DateTime? Date, int? EstimateId, PayerType Payer, int? RelativeId,
+            string? Number, DateTime? Date, decimal? TuitionAmount, int? EstimateId, PayerType Payer, int? RelativeId,
             string? CompanyName, string? Inn, string? Kpp, string? Ogrn, string? LegalAddress,
             string? BankAccount, string? Bik)
         {
-            public bool HasDetails => Number != null || Date.HasValue || EstimateId.HasValue || Payer != PayerType.Applicant;
+            public bool HasDetails => Number != null || Date.HasValue || TuitionAmount.HasValue ||
+                EstimateId.HasValue || Payer != PayerType.Applicant;
         }
     }
 }

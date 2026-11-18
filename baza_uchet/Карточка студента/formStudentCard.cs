@@ -7,13 +7,108 @@ namespace baza_uchet
     {
         private int? _studentId;
         private int? _educationDocumentId;
+        private bool _loadFailed;
+        private readonly DataGridView _documents = new();
+        private readonly DataGridView _family = new();
         internal bool HasSavedStudent { get; private set; }
 
         public formStudentCard(int? studentId = null)
         {
             InitializeComponent();
             _studentId = studentId;
+            InitializeDocumentsAndFamily();
             InitializeCourseApplications();
+        }
+
+        private void InitializeDocumentsAndFamily()
+        {
+            tabPage6.Padding = tabPage3.Padding = new Padding(10);
+            _documents.Columns.AddRange(
+                new DataGridViewTextBoxColumn { DataPropertyName = "Группа", HeaderText = "Категория", MinimumWidth = 108, FillWeight = 24 },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Вид документа", HeaderText = "Вид документа", MinimumWidth = 135, FillWeight = 54 },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Серия и номер", HeaderText = "Серия и номер", MinimumWidth = 115, FillWeight = 33 },
+                new DataGridViewTextBoxColumn
+                {
+                    DataPropertyName = "Дата", HeaderText = "Дата выдачи", MinimumWidth = 105, FillWeight = 23,
+                    DefaultCellStyle = new DataGridViewCellStyle { Format = "dd.MM.yyyy" }
+                },
+                new DataGridViewTextBoxColumn
+                {
+                    Name = "Status", DataPropertyName = "Статус", HeaderText = "Статус", MinimumWidth = 115, FillWeight = 25
+                });
+            _documents.CellFormatting += FormatRecordCell;
+            var addDocument = new Button { Text = "Добавить документ" };
+            var openDocument = new Button { Text = "Открыть", Enabled = false };
+            var deleteDocument = new Button { Text = "Удалить", Enabled = false };
+            addDocument.Click += btnAddDocument_Click;
+            openDocument.Click += (_, _) => OpenSelectedDocument();
+            deleteDocument.Click += btnDeleteDocument_Click;
+            _documents.CellDoubleClick += (_, e) =>
+            {
+                if (e.RowIndex >= 0)
+                    OpenSelectedDocument();
+            };
+            _documents.CurrentCellChanged += (_, _) => openDocument.Enabled = deleteDocument.Enabled = SelectedDocument.HasValue;
+            _documents.DataBindingComplete += (_, _) => openDocument.Enabled = deleteDocument.Enabled = SelectedDocument.HasValue;
+            AddRecordTable(tabPage6, _documents, addDocument, openDocument, deleteDocument);
+
+            _family.Columns.AddRange(
+                new DataGridViewTextBoxColumn { DataPropertyName = "Роль", HeaderText = "Кем приходится", MinimumWidth = 135, FillWeight = 23 },
+                new DataGridViewTextBoxColumn { DataPropertyName = "ФИО", HeaderText = "ФИО", MinimumWidth = 155, FillWeight = 55 },
+                new DataGridViewTextBoxColumn { DataPropertyName = "Телефон", HeaderText = "Телефон", MinimumWidth = 130, FillWeight = 25 });
+            var addRelative = new Button { Text = "Добавить родственника" };
+            var openRelative = new Button { Text = "Открыть", Enabled = false };
+            var deleteRelative = new Button { Text = "Удалить", Enabled = false };
+            addRelative.Click += btnAddFamily_Click;
+            openRelative.Click += (_, _) => OpenSelectedRelative();
+            deleteRelative.Click += btnDeleteFamily_Click;
+            _family.CellDoubleClick += (_, e) =>
+            {
+                if (e.RowIndex >= 0)
+                    OpenSelectedRelative();
+            };
+            _family.CurrentCellChanged += (_, _) => openRelative.Enabled = deleteRelative.Enabled = SelectedFamilyMemberId.HasValue;
+            _family.DataBindingComplete += (_, _) => openRelative.Enabled = deleteRelative.Enabled = SelectedFamilyMemberId.HasValue;
+            AddRecordTable(tabPage3, _family, addRelative, openRelative, deleteRelative);
+        }
+
+        private int? SelectedFamilyMemberId =>
+            (_family.CurrentRow?.DataBoundItem as DataRowView)?.Row.Field<int>("ID");
+
+        private (int GroupId, int DocumentId)? SelectedDocument =>
+            _documents.CurrentRow?.DataBoundItem is DataRowView document
+                ? (document.Row.Field<int>("ГруппаId"), document.Row.Field<int>("ДокументId"))
+                : null;
+
+        private void OpenSelectedDocument()
+        {
+            if (SelectedDocument is { } document)
+                OpenDocumentDetail(document.GroupId, document.DocumentId);
+        }
+
+        private void OpenSelectedRelative()
+        {
+            if (SelectedFamilyMemberId is int id)
+                OpenFamilyMember(id);
+        }
+
+        private static void AddRecordTable(Control container, DataGridView grid, params Button[] buttons)
+        {
+            GridStyle.ApplyCardGrid(grid);
+            grid.Dock = DockStyle.Fill;
+            grid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            grid.TabIndex = 1;
+
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 3, 0, 5) };
+            foreach (Button button in buttons)
+            {
+                button.AutoSize = true;
+                button.MinimumSize = new Size(80, 30);
+            }
+            GridStyle.ApplyAccentButton(buttons[0], GridStyle.ApplicationAccent);
+            actions.Controls.AddRange(buttons);
+            container.Controls.Add(grid);
+            container.Controls.Add(actions);
         }
 
         private void chkAddressSame_CheckedChanged(object sender, EventArgs e)
@@ -90,6 +185,7 @@ namespace baza_uchet
             }
             catch (SqlException error)
             {
+                _loadFailed = true;
                 string message = error.Number == -2 ? "Истекло время ожидания SQL Server." : "Ошибка SQL Server.";
                 MessageBox.Show(this, $"{message}\nЭтап — {stage}. Код SQL — {error.Number}.",
                     "Не удалось открыть карточку", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -116,59 +212,10 @@ namespace baza_uchet
             using var adapter = new SqlDataAdapter(command);
             adapter.Fill(table);
 
-            lvFamily.Items.Clear();
-
-            foreach (DataRow row in table.Rows)
-            {
-                var item = new ListViewItem((string)row["Роль"]);
-                item.SubItems.Add(row["ФИО"].ToString());
-                item.SubItems.Add(row["Телефон"] == DBNull.Value ? "" : row["Телефон"].ToString());
-                item.Tag = (int)row["ID"];
-                lvFamily.Items.Add(item);
-            }
-
-            lvFamily_Resize(lvFamily, EventArgs.Empty);
+            _family.DataSource = table;
         }
 
-        private void lvFamily_Resize(object sender, EventArgs e)
-        {
-            int width = lvFamily.ClientSize.Width;
-            if (width <= 0) return;
-
-            colRole.Width = (int)(width * 0.2);
-            colFullName.Width = (int)(width * 0.55);
-            colFamilyPhone.Width = width - colRole.Width - colFullName.Width;
-        }
-
-        private void lvFamily_DrawColumnHeader(object sender, DrawListViewColumnHeaderEventArgs e)
-        {
-            using var backBrush = new SolidBrush(GridStyle.HeaderBack);
-            e.Graphics.FillRectangle(backBrush, e.Bounds);
-
-            using var headerFont = new Font(lvFamily.Font, FontStyle.Bold);
-            TextRenderer.DrawText(e.Graphics, e.Header!.Text, headerFont, e.Bounds, GridStyle.HeaderText,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.LeftAndRightPadding);
-        }
-
-        private void lvFamily_DrawItem(object sender, DrawListViewItemEventArgs e)
-        {
-            e.DrawDefault = true;
-        }
-
-        private void lvFamily_DrawSubItem(object sender, DrawListViewSubItemEventArgs e)
-        {
-            e.DrawDefault = true;
-        }
-
-        private void lvFamily_MouseDoubleClick(object sender, MouseEventArgs e)
-        {
-            var item = lvFamily.GetItemAt(e.X, e.Y);
-            if (item?.Tag is not int familyMemberId) return;
-
-            OpenFamilyMember(familyMemberId);
-        }
-
-        private void btnAddFamily_Click(object sender, EventArgs e)
+        private void btnAddFamily_Click(object? sender, EventArgs e)
         {
             if (!_studentId.HasValue)
             {
@@ -188,10 +235,9 @@ namespace baza_uchet
             }
         }
 
-        private void btnDeleteFamily_Click(object sender, EventArgs e)
+        private void btnDeleteFamily_Click(object? sender, EventArgs e)
         {
-            if (lvFamily.SelectedItems.Count == 0) return;
-            if (lvFamily.SelectedItems[0].Tag is not int familyMemberId) return;
+            if (SelectedFamilyMemberId is not int familyMemberId) return;
 
             var confirm = MessageBox.Show(this, "Удалить выбранного родственника?", "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (confirm != DialogResult.Yes) return;
@@ -248,84 +294,10 @@ namespace baza_uchet
             using var adapter = new SqlDataAdapter(command);
             adapter.Fill(table);
 
-            lvDocuments.Items.Clear();
-            lvDocuments.Groups.Clear();
-
-            var groupPersonal = lvDocuments.Groups.Add("grpPersonalDocs", "Документы, удостоверяющие личность");
-            var groupEducation = lvDocuments.Groups.Add("grpEducationDocs", "Образование");
-            var groupApplicant = lvDocuments.Groups.Add("grpApplicantDocs", "Документы абитуриента");
-
-            foreach (DataRow row in table.Rows)
-            {
-                int groupId = (int)row["ГруппаId"];
-                int documentId = (int)row["ДокументId"];
-                string status = row["Статус"].ToString()!;
-
-                var item = new ListViewItem((string)row["Вид документа"]);
-                item.UseItemStyleForSubItems = false;
-                item.SubItems.Add(row["Серия и номер"].ToString());
-                item.SubItems.Add(row["Дата"] == DBNull.Value ? "" : ((DateTime)row["Дата"]).ToString("dd.MM.yyyy"));
-                item.SubItems.Add(status);
-                item.Tag = (groupId, documentId);
-                item.Group = groupId switch
-                {
-                    1 => groupPersonal,
-                    2 => groupEducation,
-                    _ => groupApplicant
-                };
-
-                if (GridStyle.StatusColors(status) is { } colors)
-                {
-                    item.SubItems[3].BackColor = colors.Background;
-                    item.SubItems[3].ForeColor = colors.Text;
-                }
-
-                lvDocuments.Items.Add(item);
-            }
-
-            lvDocuments_Resize(lvDocuments, EventArgs.Empty);
+            _documents.DataSource = table;
         }
 
-        private void lvDocuments_Resize(object sender, EventArgs e)
-        {
-            int width = lvDocuments.ClientSize.Width;
-            if (width <= 0) return;
-
-            colDocType.Width = (int)(width * 0.35);
-            colSeriesNumber.Width = (int)(width * 0.25);
-            colDate.Width = (int)(width * 0.15);
-            colStatus.Width = width - colDocType.Width - colSeriesNumber.Width - colDate.Width;
-        }
-
-        private void lvDocuments_DrawColumnHeader(object sender, DrawListViewColumnHeaderEventArgs e)
-        {
-            using var backBrush = new SolidBrush(GridStyle.HeaderBack);
-            e.Graphics.FillRectangle(backBrush, e.Bounds);
-
-            using var headerFont = new Font(lvDocuments.Font, FontStyle.Bold);
-            TextRenderer.DrawText(e.Graphics, e.Header!.Text, headerFont, e.Bounds, GridStyle.HeaderText,
-                TextFormatFlags.VerticalCenter | TextFormatFlags.Left | TextFormatFlags.LeftAndRightPadding);
-        }
-
-        private void lvDocuments_DrawItem(object sender, DrawListViewItemEventArgs e)
-        {
-            e.DrawDefault = true;
-        }
-
-        private void lvDocuments_DrawSubItem(object sender, DrawListViewSubItemEventArgs e)
-        {
-            e.DrawDefault = true;
-        }
-
-        private void lvDocuments_MouseDoubleClick(object sender, MouseEventArgs e)
-        {
-            var item = lvDocuments.GetItemAt(e.X, e.Y);
-            if (item?.Tag is not (int groupId, int documentId)) return;
-
-            OpenDocumentDetail(groupId, documentId);
-        }
-
-        private void btnAddDocument_Click(object sender, EventArgs e)
+        private void btnAddDocument_Click(object? sender, EventArgs e)
         {
             if (!_studentId.HasValue)
             {
@@ -345,10 +317,9 @@ namespace baza_uchet
             }
         }
 
-        private void btnDeleteDocument_Click(object sender, EventArgs e)
+        private void btnDeleteDocument_Click(object? sender, EventArgs e)
         {
-            if (lvDocuments.SelectedItems.Count == 0) return;
-            if (lvDocuments.SelectedItems[0].Tag is not (int groupId, int documentId)) return;
+            if (SelectedDocument is not (int groupId, int documentId)) return;
 
             var confirm = MessageBox.Show(this, "Удалить выбранный документ?", "Подтверждение", MessageBoxButtons.YesNo, MessageBoxIcon.Question);
             if (confirm != DialogResult.Yes) return;
@@ -723,9 +694,17 @@ namespace baza_uchet
             }
         }
 
-        private void btnBackCard_Click(object sender, EventArgs e)
+        protected override void OnFormClosing(FormClosingEventArgs e)
         {
-            this.Close();
+            base.OnFormClosing(e);
+            if (e.Cancel || e.CloseReason != CloseReason.UserClosing || _studentId.HasValue || _loadFailed)
+                return;
+
+            e.Cancel = MessageBox.Show(this, "Карточка ещё не сохранена. Выйти без сохранения?",
+                "Закрытие карточки", MessageBoxButtons.YesNo, MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2) != DialogResult.Yes;
         }
+
+        private void btnBackCard_Click(object sender, EventArgs e) => Close();
     }
 }
