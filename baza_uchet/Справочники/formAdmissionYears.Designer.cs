@@ -43,7 +43,7 @@ namespace baza_uchet
             lblHint.Name = "lblHint";
             lblHint.Size = new Size(600, 23);
             lblHint.TabIndex = 1;
-            lblHint.Text = "Двойной клик по строке переключает «Активен»";
+            lblHint.Text = "Двойной щелчок открывает редактирование года и признака «Активен».";
             //
             // dgvYears
             //

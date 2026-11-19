@@ -9,6 +9,9 @@ namespace baza_uchet
         {
             InitializeComponent();
             GridStyle.ApplyCardGrid(dataGridView1);
+            dataGridView1.CellBorderStyle = DataGridViewCellBorderStyle.Single;
+            dataGridView1.ColumnHeadersBorderStyle = DataGridViewHeaderBorderStyle.Single;
+            dataGridView1.GridColor = Color.FromArgb(142, 166, 153);
             dataGridView1.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
             dataGridView1.Columns.AddRange(
                 new DataGridViewTextBoxColumn { Name = "ID", DataPropertyName = "ID", Visible = false },

@@ -13,7 +13,7 @@ namespace baza_uchet
             GridStyle.ApplyGrid(dgvYears);
             GridStyle.ApplyAccentButton(btnAddYear);
             LookupEditing.Arrange(this, lblHeader, dgvYears, btnAddYear, btnDeleteYear, btnBackYear,
-                () => EditYear(true));
+                () => EditYear(true), lblHint);
         }
 
         private void formAdmissionYears_Load(object sender, EventArgs e)

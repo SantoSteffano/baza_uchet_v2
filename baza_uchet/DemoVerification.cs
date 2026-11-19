@@ -116,7 +116,7 @@ namespace baza_uchet
                         dictionary.Show();
                         Application.DoEvents();
                         Check(dictionary.Controls.Count > 0, "A dictionary failed to initialize.");
-                        if (dictionary is formDepartments or formProfiles)
+                        if (dictionary is formDepartments or formProfiles or formAdmissionYears)
                             Capture(dictionary, output, dictionary.GetType().Name + ".png");
                         dictionary.Close();
                     }
