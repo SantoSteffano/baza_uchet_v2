@@ -6,6 +6,14 @@ namespace baza_uchet
         {
             FormWindowState ownerState = owner.WindowState;
             dialog.StartPosition = FormStartPosition.CenterScreen;
+            Rectangle area = Screen.FromControl(owner).WorkingArea;
+            if (dialog.Width > area.Width || dialog.Height > area.Height)
+            {
+                dialog.MinimumSize = new Size(Math.Min(dialog.MinimumSize.Width, area.Width),
+                    Math.Min(dialog.MinimumSize.Height, area.Height));
+                dialog.Size = new Size(Math.Min(dialog.Width, area.Width), Math.Min(dialog.Height, area.Height));
+                dialog.AutoScroll = true;
+            }
             if (ownerState == FormWindowState.Maximized && dialog.MaximizeBox &&
                 dialog.FormBorderStyle == FormBorderStyle.Sizable)
                 dialog.WindowState = FormWindowState.Maximized;

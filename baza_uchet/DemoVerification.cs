@@ -1,0 +1,183 @@
+#if DEMO_PACKAGE
+using System.Drawing.Imaging;
+using System.Reflection;
+using Microsoft.Data.SqlClient;
+
+namespace baza_uchet
+{
+    internal static class DemoVerification
+    {
+        public static int Run()
+        {
+            ApplicationConfiguration.Initialize();
+            string output = Path.Combine(AppContext.BaseDirectory, "verification");
+            Directory.CreateDirectory(output);
+            var report = new List<string>();
+            int? studentId = null;
+            try
+            {
+                using var connection = new SqlConnection(DbConfig.ConnectionString);
+                connection.Open();
+                Check(connection.Database == DbConfig.DemoDatabase, "Verification requires the demonstration database.");
+                using var card = new formStudentCard();
+                card.Show();
+                Application.DoEvents();
+                Check(Field<TextBox>(card, "txtCaseNumber").Text.Length == 0, "New card already has a case number.");
+                Field<TextBox>(card, "txtSurname").Text = "Проверочный";
+                Field<TextBox>(card, "txtFirstName").Text = "Абитуриент";
+                Field<TextBox>(card, "txtPatronymic").Text = "Тестовый";
+                Field<DateTimePicker>(card, "dtpBirthDate").Value = new DateTime(2008, 1, 15);
+                Field<ComboBox>(card, "cmbGender").SelectedIndex = 0;
+                Field<ComboBox>(card, "cmbCitizenship").SelectedIndex = 0;
+                Field<CheckBox>(card, "chkNoSnils").Checked = true;
+                Field<TextBox>(card, "txtPhone").Text = "+70000000000";
+                Field<TextBox>(card, "txtBirthPlace").Text = "Демонстрация";
+                Field<Button>(card, "btnSaveCard").PerformClick();
+                Check(card.HasSavedStudent, "Saving a new student failed.");
+                studentId = Field<int?>(card, "_studentId");
+                string number = Field<TextBox>(card, "txtCaseNumber").Text;
+                Check(number == $"ВШТЭ-{studentId}", "The case number was not generated.");
+                Field<Button>(card, "btnSaveCard").PerformClick();
+                Check(Field<TextBox>(card, "txtCaseNumber").Text == number, "The case number changed on a repeated save.");
+                report.Add("New and repeated card saves retain the generated case number.");
+
+                Field<TabControl>(card, "tabControl1").SelectedTab = Field<TabPage>(card, "tabPage5");
+                Capture(card, output, "education.png");
+                int applicationId;
+                using (var application = new formCourseApplication(studentId!.Value, null))
+                {
+                    application.Show();
+                    Application.DoEvents();
+                    Field<ComboBox>(application, "_direction").SelectedIndex = 0;
+                    Capture(application, output, "application.png");
+                    Check(Field<ComboBox>(application, "_basis").Width <= 190, "The basis field expanded.");
+                    Field<TabControl>(application, "_tabs").SelectedTab = Field<TabPage>(application, "_contractPage");
+                    var fields = Field<CourseContractFields>(application, "_contractFields");
+                    Field<TextBox>(fields, "_number").Text = "Д-01";
+                    Field<DateTimePicker>(fields, "_date").Checked = true;
+                    Field<TextBox>(fields, "_tuitionAmount").Text = "12 345,67";
+                    Field<CheckBox>(fields, "_concluded").Checked = true;
+                    Capture(application, output, "contract.png");
+                    Check(Field<TextBox>(fields, "_tuitionAmount").Width <= 180, "The tuition field expanded.");
+                    Check(Field<DateTimePicker>(fields, "_date").Width <= 135, "The date field expanded.");
+                    ((Button)application.AcceptButton!).PerformClick();
+                    Check(application.DialogResult == DialogResult.OK, "Saving the application failed.");
+                    application.Close();
+                }
+                using (var query = new SqlCommand(@"
+                    SELECT з.ID, д.[Заключён], д.[СуммаОбучения] FROM dbo.[ЗаявкиНаКурсы] з
+                    JOIN dbo.[ДоговорыНаКурсы] д ON д.[ЗаявкаId] = з.ID
+                    WHERE з.[СтудентId] = @student;", connection))
+                {
+                    query.Parameters.AddWithValue("@student", studentId);
+                    using var reader = query.ExecuteReader();
+                    Check(reader.Read(), "The saved application has no contract.");
+                    applicationId = reader.GetInt32(0);
+                    Check(reader.GetBoolean(1) && reader.GetDecimal(2) == 12345.67m, "Contract values did not round-trip.");
+                }
+                using (var application = new formCourseApplication(studentId.Value, applicationId))
+                {
+                    application.Show();
+                    Application.DoEvents();
+                    var fields = Field<CourseContractFields>(application, "_contractFields");
+                    Check(Field<CheckBox>(fields, "_concluded").Checked, "The contract checkbox did not reload.");
+                    Field<CheckBox>(fields, "_concluded").Checked = false;
+                    ((Button)application.AcceptButton!).PerformClick();
+                    Check(application.DialogResult == DialogResult.OK, "Unchecking the contract failed.");
+                    application.Close();
+                }
+                Field<TabControl>(card, "tabControl1").SelectedTab = Field<TabPage>(card, "tabPage4");
+                Application.DoEvents();
+                var applications = Field<DataGridView>(card, "_courseApplications");
+                Check(applications.Rows.Count == 1 && applications.Rows[0].Cells["Contract"].Value is false,
+                    "The application list does not reflect the saved checkbox.");
+                report.Add("Contract amount and explicit concluded status round-trip through the forms and application list.");
+                Capture(card, output, "applications.png");
+                using (var main = new formMain())
+                {
+                    main.Show();
+                    Application.DoEvents();
+                    var grid = Field<DataGridView>(main, "dataGridView1");
+                    Check(grid.Columns.Cast<DataGridViewColumn>().Where(column => column.Visible).First().DataPropertyName == "НомерДела",
+                        "The case-number column is not first.");
+                    Check(!grid.Columns.Cast<DataGridViewColumn>().Any(column => column.DataPropertyName == "Программа обучения"),
+                        "The old programme column is still visible.");
+                    Capture(main, output, "applicants.png");
+                    main.Close();
+                }
+                report.Add("Applicant columns and compact field dimensions verified.");
+                card.Close();
+                foreach (Form dictionary in new Form[] { new formDepartments(), new formCitizenships(), new formLanguages(),
+                    new formDocuments(), new formProfiles(), new formAdmissionYears(), new formDirections(),
+                    new formCourseLookup(CourseLookup.Subjects), new formCourseLookup(CourseLookup.Estimates) })
+                {
+                    using (dictionary)
+                    {
+                        dictionary.Show();
+                        Application.DoEvents();
+                        Check(dictionary.Controls.Count > 0, "A dictionary failed to initialize.");
+                        dictionary.Close();
+                    }
+                }
+                report.Add("All dictionary windows opened and closed successfully.");
+                using (var family = new formFamilyMember(studentId.Value, null))
+                {
+                    family.Show();
+                    Application.DoEvents();
+                    Capture(family, output, "relative.png");
+                    family.Close();
+                }
+                using (var document = new formDocumentDetail(studentId.Value, null, null))
+                {
+                    document.Show();
+                    Application.DoEvents();
+                    Capture(document, output, "document.png");
+                    document.Close();
+                }
+                File.WriteAllLines(Path.Combine(output, "result.txt"), report);
+                return 0;
+            }
+            catch (Exception error)
+            {
+                report.Add(error.ToString());
+                File.WriteAllLines(Path.Combine(output, "result.txt"), report);
+                return 1;
+            }
+            finally
+            {
+                if (studentId.HasValue)
+                {
+                    using var connection = new SqlConnection(DbConfig.ConnectionString);
+                    connection.Open();
+                    using var command = new SqlCommand(@"
+                        DELETE FROM dbo.[ДоговорыНаКурсы] WHERE [СтудентId] = @id;
+                        DELETE б FROM dbo.[БаллыИспытаний] б
+                            JOIN dbo.[ЗаявкиНаКурсы] з ON з.ID = б.[ЗаявкаId] WHERE з.[СтудентId] = @id;
+                        DELETE FROM dbo.[ЗаявкиНаКурсы] WHERE [СтудентId] = @id;
+                        DELETE FROM dbo.[Студенты] WHERE ID = @id;", connection);
+                    command.Parameters.AddWithValue("@id", studentId.Value);
+                    command.ExecuteNonQuery();
+                }
+            }
+        }
+
+        private static T Field<T>(object instance, string name) =>
+            (T)(instance.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(instance)
+                ?? throw new InvalidOperationException($"Field {name} is missing."));
+
+        private static void Capture(Form form, string folder, string filename)
+        {
+            Application.DoEvents();
+            using var bitmap = new Bitmap(form.Width, form.Height);
+            form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, bitmap.Size));
+            bitmap.Save(Path.Combine(folder, filename), ImageFormat.Png);
+        }
+
+        private static void Check(bool success, string message)
+        {
+            if (!success)
+                throw new InvalidOperationException(message);
+        }
+    }
+}
+#endif

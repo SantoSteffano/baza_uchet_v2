@@ -8,9 +8,9 @@ namespace baza_uchet
     {
         private readonly int _studentId;
         private readonly int? _applicationId;
-        private readonly ComboBox _direction = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-        private readonly ComboBox _basis = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
-        private readonly ComboBox _status = new() { DropDownStyle = ComboBoxStyle.DropDownList, Dock = DockStyle.Fill };
+        private readonly ComboBox _direction = new() { DropDownStyle = ComboBoxStyle.DropDownList, DropDownWidth = 470 };
+        private readonly ComboBox _basis = new() { DropDownStyle = ComboBoxStyle.DropDownList, MaximumSize = new Size(190, 0) };
+        private readonly ComboBox _status = new() { DropDownStyle = ComboBoxStyle.DropDownList, MaximumSize = new Size(190, 0) };
         private readonly Label _basisHint = GridStyle.CreateHint("");
         private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
         private readonly TabPage _contractPage = new("Договор");
@@ -23,8 +23,9 @@ namespace baza_uchet
             _applicationId = applicationId;
             Text = applicationId.HasValue ? "Заявление на подготовительные курсы" : "Новое заявление";
             StartPosition = FormStartPosition.CenterScreen;
+            MaximizeBox = false;
             ClientSize = new Size(650, 535);
-            MinimumSize = new Size(520, 420);
+            MinimumSize = new Size(650, 450);
             Padding = new Padding(12);
             BackColor = GridStyle.PageBack;
 
@@ -34,7 +35,7 @@ namespace baza_uchet
             _basis.SelectedIndexChanged += (_, _) => ShowContractPage();
 
             var section = new GroupBox { Text = "Направление и статус", AutoSize = true, Dock = DockStyle.Top };
-            GridStyle.FillFieldSection(section, 125, (new Label { Text = "Направление" }, _direction),
+            GridStyle.FillFieldSection(section, 112, 345, (new Label { Text = "Направление" }, _direction),
                 (new Label { Text = "Основание" }, _basis), (new Label { Text = "Статус" }, _status));
 
             var details = new TabPage("Основное") { BackColor = GridStyle.PageBack, Padding = new Padding(10) };
@@ -166,7 +167,7 @@ namespace baza_uchet
 
             using var contract = new SqlCommand(@"
                 SELECT [Номер], [Дата], [СметаId], [ТипЗаказчика], [РодительId], [Наименование],
-                    [ИНН], [КПП], [ОГРН], [ЮридическийАдрес], [РасчётныйСчёт], [БИК], [СуммаОбучения]
+                    [ИНН], [КПП], [ОГРН], [ЮридическийАдрес], [РасчётныйСчёт], [БИК], [СуммаОбучения], [Заключён]
                 FROM dbo.[ДоговорыНаКурсы] WHERE [ЗаявкаId] = @id AND [СтудентId] = @student", connection);
             contract.Parameters.Add("@id", SqlDbType.Int).Value = applicationId;
             contract.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
@@ -180,7 +181,7 @@ namespace baza_uchet
                 data.IsDBNull(12) ? null : data.GetDecimal(12),
                 data.IsDBNull(2) ? null : data.GetInt32(2), (CourseContractFields.PayerType)data.GetByte(3),
                 data.IsDBNull(4) ? null : data.GetInt32(4), ReadText(data, 5), ReadText(data, 6), ReadText(data, 7),
-                ReadText(data, 8), ReadText(data, 9), ReadText(data, 10), ReadText(data, 11)));
+                ReadText(data, 8), ReadText(data, 9), ReadText(data, 10), ReadText(data, 11), data.GetBoolean(13)));
         }
 
         private void SaveApplication(object? sender, EventArgs e)
@@ -305,19 +306,21 @@ namespace baza_uchet
         private void SaveContract(SqlConnection connection, SqlTransaction transaction, int id, CourseContractFields.Contract contract)
         {
             using var command = new SqlCommand(@"
-                UPDATE dbo.[ДоговорыНаКурсы] SET [Номер] = @number, [Дата] = @date, [СуммаОбучения] = @tuition, [СметаId] = @estimate,
+                UPDATE dbo.[ДоговорыНаКурсы] SET [Номер] = @number, [Дата] = @date, [СуммаОбучения] = @tuition,
+                    [Заключён] = @concluded, [СметаId] = @estimate,
                     [ТипЗаказчика] = @payer, [РодительId] = @relative, [Наименование] = @company, [ИНН] = @inn,
                     [КПП] = @kpp, [ОГРН] = @ogrn, [ЮридическийАдрес] = @address, [РасчётныйСчёт] = @account, [БИК] = @bik
                 WHERE [ЗаявкаId] = @id;
                 IF @@ROWCOUNT = 0
                     INSERT INTO dbo.[ДоговорыНаКурсы] ([ЗаявкаId], [СтудентId], [Номер], [Дата], [СуммаОбучения], [СметаId],
                         [ТипЗаказчика], [РодительId], [Наименование], [ИНН], [КПП], [ОГРН],
-                        [ЮридическийАдрес], [РасчётныйСчёт], [БИК])
+                        [ЮридическийАдрес], [РасчётныйСчёт], [БИК], [Заключён])
                     VALUES (@id, @student, @number, @date, @tuition, @estimate, @payer, @relative,
-                        @company, @inn, @kpp, @ogrn, @address, @account, @bik);", connection, transaction);
+                        @company, @inn, @kpp, @ogrn, @address, @account, @bik, @concluded);", connection, transaction);
             command.Parameters.Add("@id", SqlDbType.Int).Value = id;
             command.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
             command.Parameters.Add("@date", SqlDbType.Date).Value = (object?)contract.Date ?? DBNull.Value;
+            command.Parameters.Add("@concluded", SqlDbType.Bit).Value = contract.Concluded;
             var tuition = command.Parameters.Add("@tuition", SqlDbType.Decimal);
             tuition.Precision = 12;
             tuition.Scale = 2;

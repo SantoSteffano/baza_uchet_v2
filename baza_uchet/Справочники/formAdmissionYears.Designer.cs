@@ -52,7 +52,6 @@ namespace baza_uchet
             dgvYears.Name = "dgvYears";
             dgvYears.Size = new Size(776, 261);
             dgvYears.TabIndex = 2;
-            dgvYears.CellDoubleClick += dgvYears_CellDoubleClick;
             //
             // btnAddYear
             //

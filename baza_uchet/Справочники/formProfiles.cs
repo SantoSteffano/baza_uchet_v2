@@ -12,6 +12,8 @@ namespace baza_uchet
             GridStyle.ApplyHeaderBanner(lblHeader);
             GridStyle.ApplyGrid(dgvProfiles);
             GridStyle.ApplyAccentButton(btnAddProfile);
+            LookupEditing.Arrange(this, lblHeader, dgvProfiles, btnAddProfile, btnDeleteProfile, btnBackProfile,
+                () => LookupEditing.EditName(this, dgvProfiles, "Профили", LoadProfiles), lblYearFilter, cmbYearFilter, lblDepartmentFilter, cmbDepartmentFilter, lblDirectionFilter, cmbDirectionFilter);
         }
 
         private void formProfiles_Load(object sender, EventArgs e)
@@ -132,20 +134,8 @@ namespace baza_uchet
                 return;
             }
 
-            string name = Microsoft.VisualBasic.Interaction.InputBox(
-                "Название профиля:", "Добавление профиля", "");
-
-            if (string.IsNullOrWhiteSpace(name))
-                return;
-
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            connection.Open();
-            var command = new SqlCommand("INSERT INTO Профили (Название, НаправлениеId) VALUES (@name, @directionId)", connection);
-            command.Parameters.AddWithValue("@name", name);
-            command.Parameters.AddWithValue("@directionId", directionId);
-            command.ExecuteNonQuery();
-
-            LoadProfiles();
+            if (LookupEditing.SaveName(this, "Профили", parentColumn: "НаправлениеId", parentId: directionId))
+                LoadProfiles();
         }
 
         private void btnDeleteProfile_Click(object sender, EventArgs e)
@@ -171,7 +161,7 @@ namespace baza_uchet
             }
             catch (SqlException)
             {
-                MessageBox.Show(this, "Нельзя удалить — этот профиль уже используется в конкурсах.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "Профиль используется в связанных данных.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
         }
 

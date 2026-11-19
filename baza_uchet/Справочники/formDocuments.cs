@@ -12,6 +12,8 @@ namespace baza_uchet
             GridStyle.ApplyHeaderBanner(lblHeader);
             GridStyle.ApplyGrid(dgvDocuments);
             GridStyle.ApplyAccentButton(btnAddDocument);
+            LookupEditing.Arrange(this, lblHeader, dgvDocuments, btnAddDocument, btnDeleteDocument, btnBackDocument,
+                () => LookupEditing.EditName(this, dgvDocuments, "ВидыДокументов", LoadDocuments), lblGroupFilter, cmbGroupFilter);
         }
 
         private void formDocuments_Load(object sender, EventArgs e)
@@ -82,20 +84,8 @@ namespace baza_uchet
                 return;
             }
 
-            string name = Microsoft.VisualBasic.Interaction.InputBox(
-                "Название вида документа:", "Добавление вида документа", "");
-
-            if (string.IsNullOrWhiteSpace(name))
-                return;
-
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            connection.Open();
-            var command = new SqlCommand("INSERT INTO ВидыДокументов (Название, ТипДокументаId) VALUES (@name, @groupId)", connection);
-            command.Parameters.AddWithValue("@name", name);
-            command.Parameters.AddWithValue("@groupId", groupId);
-            command.ExecuteNonQuery();
-
-            LoadDocuments();
+            if (LookupEditing.SaveName(this, "ВидыДокументов", parentColumn: "ТипДокументаId", parentId: groupId))
+                LoadDocuments();
         }
 
         private void btnDeleteDocument_Click(object sender, EventArgs e)

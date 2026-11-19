@@ -12,6 +12,8 @@ namespace baza_uchet
             GridStyle.ApplyHeaderBanner(lblHeader);
             GridStyle.ApplyGrid(dgvCitizenships);
             GridStyle.ApplyAccentButton(btnAddCitizenship);
+            LookupEditing.Arrange(this, lblHeader, dgvCitizenships, btnAddCitizenship, btnDeleteCitizenship, btnBackCitizenship,
+                () => LookupEditing.EditName(this, dgvCitizenships, "Гражданство", LoadCitizenships));
         }
 
         private void formCitizenships_Load(object sender, EventArgs e)
@@ -32,19 +34,8 @@ namespace baza_uchet
 
         private void btnAddCitizenship_Click(object sender, EventArgs e)
         {
-            string name = Microsoft.VisualBasic.Interaction.InputBox(
-                "Название страны:", "Добавление гражданства", "");
-
-            if (string.IsNullOrWhiteSpace(name))
-                return;
-
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            connection.Open();
-            var command = new SqlCommand("INSERT INTO Гражданство (Название) VALUES (@name)", connection);
-            command.Parameters.AddWithValue("@name", name);
-            command.ExecuteNonQuery();
-
-            LoadCitizenships();
+            if (LookupEditing.SaveName(this, "Гражданство"))
+                LoadCitizenships();
         }
 
         private void btnDeleteCitizenship_Click(object sender, EventArgs e)

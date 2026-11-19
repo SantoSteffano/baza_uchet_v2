@@ -11,6 +11,8 @@ namespace baza_uchet
 #if DEMO_PACKAGE
             if (args is ["--prepare-demo"])
                 return DemoDatabase.PrepareFromCommandLine();
+            if (args is ["--verify-demo"])
+                return DemoVerification.Run();
 #endif
             // To customize application configuration such as set high DPI settings or default font,
             // see https://aka.ms/applicationconfiguration.

@@ -12,6 +12,8 @@ namespace baza_uchet
             GridStyle.ApplyHeaderBanner(lblHeader);
             GridStyle.ApplyGrid(dgvLanguages);
             GridStyle.ApplyAccentButton(btnAddLanguage);
+            LookupEditing.Arrange(this, lblHeader, dgvLanguages, btnAddLanguage, btnDeleteLanguage, btnBackLanguage,
+                () => LookupEditing.EditName(this, dgvLanguages, "ЯзыкиИзучения", LoadLanguages));
         }
 
         private void formLanguages_Load(object sender, EventArgs e)
@@ -32,19 +34,8 @@ namespace baza_uchet
 
         private void btnAddLanguage_Click(object sender, EventArgs e)
         {
-            string name = Microsoft.VisualBasic.Interaction.InputBox(
-                "Название языка:", "Добавление языка", "");
-
-            if (string.IsNullOrWhiteSpace(name))
-                return;
-
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            connection.Open();
-            var command = new SqlCommand("INSERT INTO ЯзыкиИзучения (Название) VALUES (@name)", connection);
-            command.Parameters.AddWithValue("@name", name);
-            command.ExecuteNonQuery();
-
-            LoadLanguages();
+            if (LookupEditing.SaveName(this, "ЯзыкиИзучения"))
+                LoadLanguages();
         }
 
         private void btnDeleteLanguage_Click(object sender, EventArgs e)

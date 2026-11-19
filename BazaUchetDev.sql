@@ -522,6 +522,17 @@ BEGIN TRY
             ALTER TABLE dbo.[ДоговорыНаКурсы] ADD [СуммаОбучения] decimal(12, 2) NULL
                 CONSTRAINT [CK_ДоговорыНаКурсы_СуммаОбучения] CHECK ([СуммаОбучения] > 0);';
 
+    IF COL_LENGTH(N'dbo.ДоговорыНаКурсы', N'Заключён') IS NULL
+    BEGIN
+        ALTER TABLE dbo.[ДоговорыНаКурсы] ADD [Заключён] bit NOT NULL
+            CONSTRAINT [DF_ДоговорыНаКурсы_Заключён] DEFAULT (0);
+        EXEC sys.sp_executesql N'
+            UPDATE dbo.[ДоговорыНаКурсы] SET [Заключён] = 1
+            WHERE [Дата] IS NOT NULL AND NULLIF(LTRIM(RTRIM([Номер])), N'''') IS NOT NULL;
+            ALTER TABLE dbo.[ДоговорыНаКурсы] ADD CONSTRAINT [CK_ДоговорыНаКурсы_Заключён]
+                CHECK ([Заключён] = 0 OR ([Дата] IS NOT NULL AND NULLIF(LTRIM(RTRIM([Номер])), N'''') IS NOT NULL));';
+    END;
+
     IF COL_LENGTH(N'dbo.ЗаявкиНаКурсы', N'Номер') IS NULL
     BEGIN
         -- Нечётный множитель переставляет 32-битные значения ID без повторов.

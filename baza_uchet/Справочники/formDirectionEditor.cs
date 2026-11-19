@@ -27,10 +27,13 @@ namespace baza_uchet
             _requiresSubjects = requiresSubjects;
             Text = directionId.HasValue ? "Изменить направление" : "Новое направление";
             StartPosition = FormStartPosition.CenterScreen;
+            MaximizeBox = false;
             ClientSize = new Size(605, 375);
             MinimumSize = new Size(620, 330);
             Padding = new Padding(12);
             BackColor = GridStyle.PageBack;
+            _name.MaximumSize = new Size(420, 0);
+            _abbreviation.MaximumSize = new Size(180, 0);
 
             var select = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true };
             var add = new Button { Text = "Добавить предмет", AutoSize = true };

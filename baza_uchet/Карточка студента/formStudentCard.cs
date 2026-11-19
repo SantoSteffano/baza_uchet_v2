@@ -16,6 +16,13 @@ namespace baza_uchet
         {
             InitializeComponent();
             _studentId = studentId;
+            BackColor = GridStyle.PageBack;
+            foreach (TabPage page in tabControl1.TabPages)
+                page.BackColor = GridStyle.PageBack;
+            GridStyle.ApplyAccentButton(btnSaveCard);
+            GridStyle.ApplyHeaderBanner(lblStudentName);
+            grpAddress.BackColor = GridStyle.HeaderBack;
+            grpAddressFact.BackColor = Color.White;
             InitializeEducationLayout();
             InitializeDocumentsAndFamily();
             InitializeCourseApplications();
@@ -449,11 +456,8 @@ namespace baza_uchet
                 dtpIssueDate.Value = (DateTime)reader["ДатаВыдачи"];
         }
 
-        private void SaveEducationDocument()
+        private int? SaveEducationDocument(int studentId, SqlConnection connection, SqlTransaction transaction)
         {
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            connection.Open();
-
             SqlCommand command;
 
             if (_educationDocumentId.HasValue)
@@ -470,7 +474,7 @@ namespace baza_uchet
                         Номер = @number,
                         ДатаВыдачи = @issueDate,
                         Статус = 3
-                    WHERE ID = @id", connection);
+                    WHERE ID = @id", connection, transaction);
                 command.Parameters.AddWithValue("@id", _educationDocumentId.Value);
             }
             else
@@ -480,27 +484,28 @@ namespace baza_uchet
                         (СтудентId, Учреждение, ТипУчебногоЗаведенияId, СтранаId, ЯзыкId, ВидОбразованияId, ВидДокументаId, Серия, Номер, ДатаВыдачи, Статус)
                     OUTPUT INSERTED.ID
                     VALUES
-                        (@studentId, @institution, @institutionTypeId, @countryId, @languageId, @educationTypeId, @docTypeId, @series, @number, @issueDate, 3)", connection);
-                command.Parameters.AddWithValue("@studentId", _studentId.Value);
+                        (@studentId, @institution, @institutionTypeId, @countryId, @languageId, @educationTypeId, @docTypeId, @series, @number, @issueDate, 3)", connection, transaction);
+                command.Parameters.AddWithValue("@studentId", studentId);
             }
 
             command.Parameters.AddWithValue("@institution", string.IsNullOrWhiteSpace(txtInstitution.Text) ? (object)DBNull.Value : txtInstitution.Text.Trim());
-            command.Parameters.AddWithValue("@institutionTypeId", (object)cmbInstitutionType.SelectedValue ?? DBNull.Value);
-            command.Parameters.AddWithValue("@countryId", (object)cmbCountry.SelectedValue ?? DBNull.Value);
-            command.Parameters.AddWithValue("@languageId", (object)cmbLanguage.SelectedValue ?? DBNull.Value);
-            command.Parameters.AddWithValue("@educationTypeId", (object)cmbEducationType.SelectedValue ?? DBNull.Value);
-            command.Parameters.AddWithValue("@docTypeId", (object)cmbEduDocType.SelectedValue ?? DBNull.Value);
+            command.Parameters.AddWithValue("@institutionTypeId", (object?)cmbInstitutionType.SelectedValue ?? DBNull.Value);
+            command.Parameters.AddWithValue("@countryId", (object?)cmbCountry.SelectedValue ?? DBNull.Value);
+            command.Parameters.AddWithValue("@languageId", (object?)cmbLanguage.SelectedValue ?? DBNull.Value);
+            command.Parameters.AddWithValue("@educationTypeId", (object?)cmbEducationType.SelectedValue ?? DBNull.Value);
+            command.Parameters.AddWithValue("@docTypeId", (object?)cmbEduDocType.SelectedValue ?? DBNull.Value);
             command.Parameters.AddWithValue("@series", string.IsNullOrWhiteSpace(txtSeries.Text) ? (object)DBNull.Value : txtSeries.Text.Trim());
             command.Parameters.AddWithValue("@number", string.IsNullOrWhiteSpace(txtNumber.Text) ? (object)DBNull.Value : txtNumber.Text.Trim());
             command.Parameters.AddWithValue("@issueDate", dtpIssueDate.Value.Date);
 
-            if (_educationDocumentId.HasValue)
+            using (command)
             {
-                command.ExecuteNonQuery();
-            }
-            else
-            {
-                _educationDocumentId = (int)command.ExecuteScalar();
+                if (_educationDocumentId.HasValue)
+                {
+                    command.ExecuteNonQuery();
+                    return _educationDocumentId;
+                }
+                return (int)command.ExecuteScalar()!;
             }
         }
 
@@ -593,10 +598,27 @@ namespace baza_uchet
 
         private void btnSaveCard_Click(object sender, EventArgs e)
         {
+            try
+            {
+                SaveCard();
+            }
+            catch (SqlException error)
+            {
+                string message = HasSavedStudent
+                    ? "Не удалось завершить операцию с карточкой. Проверьте соединение."
+                    : "Не удалось сохранить карточку. Проверьте соединение и выбранные справочники.";
+                MessageBox.Show(this, $"{message}\nКод SQL — {error.Number}.",
+                    "Карточка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void SaveCard()
+        {
             if (!ValidateRequiredFields()) return;
 
             using var connection = new SqlConnection(DbConfig.ConnectionString);
             connection.Open();
+            using var transaction = connection.BeginTransaction();
 
             SqlCommand command;
 
@@ -632,7 +654,7 @@ namespace baza_uchet
                         ЛитераФакт = @litFact,
                         КвартираФакт = @apartmentFact,
                         ВводАдресаЧерезКладрФакт = @viaKladrFact
-                    WHERE ID = @id", connection);
+                    WHERE ID = @id", connection, transaction);
                 command.Parameters.AddWithValue("@id", _studentId.Value);
             }
             else
@@ -646,7 +668,7 @@ namespace baza_uchet
                     VALUES
                         (@surname, @firstName, @patronymic, @birthDate, @gender, @snils, @email, @emailConfirmed, @citizenshipId, @phone, @birthPlace, @notes, @foreigner,
                          @region, @city, @street, @house, @lit, @apartment, @viaKladr, @addressSame,
-                         @regionFact, @cityFact, @streetFact, @houseFact, @litFact, @apartmentFact, @viaKladrFact)", connection);
+                         @regionFact, @cityFact, @streetFact, @houseFact, @litFact, @apartmentFact, @viaKladrFact)", connection, transaction);
             }
 
             command.Parameters.AddWithValue("@surname", txtSurname.Text.Trim());
@@ -678,24 +700,42 @@ namespace baza_uchet
             command.Parameters.AddWithValue("@apartmentFact", string.IsNullOrWhiteSpace(txtApartmentFact.Text) ? (object)DBNull.Value : txtApartmentFact.Text.Trim());
             command.Parameters.AddWithValue("@viaKladrFact", chkKladrFact.Checked);
 
-            if (_studentId.HasValue)
+            int studentId;
+            using (command)
             {
-                command.ExecuteNonQuery();
+                if (_studentId is int existingId)
+                {
+                    if (command.ExecuteNonQuery() != 1)
+                    {
+                        transaction.Rollback();
+                        MessageBox.Show(this, "Карточка больше недоступна.", Text);
+                        return;
+                    }
+                    studentId = existingId;
+                }
+                else
+                {
+                    studentId = (int)command.ExecuteScalar()!;
+                }
             }
-            else
-            {
-                _studentId = (int)command.ExecuteScalar();
-            }
-            HasSavedStudent = true;
 
-            LoadStudent(_studentId.Value);
+            using var number = new SqlCommand(@"
+                UPDATE dbo.[Студенты]
+                SET [НомерДела] = N'ВШТЭ-' + CONVERT(nvarchar(10), ID)
+                WHERE ID = @id AND NULLIF(LTRIM(RTRIM([НомерДела])), N'') IS NULL;", connection, transaction);
+            number.Parameters.Add("@id", SqlDbType.Int).Value = studentId;
+            number.ExecuteNonQuery();
 
+            int? educationId = _educationDocumentId;
             if (!string.IsNullOrWhiteSpace(txtInstitution.Text))
-            {
-                SaveEducationDocument();
-            }
+                educationId = SaveEducationDocument(studentId, connection, transaction);
 
-            LoadDocuments();
+            transaction.Commit();
+            _studentId = studentId;
+            _educationDocumentId = educationId;
+            HasSavedStudent = true;
+            LoadStudent(studentId, connection);
+            LoadDocuments(connection);
         }
 
         private void txtPhone_KeyPress(object sender, KeyPressEventArgs e)

@@ -147,8 +147,7 @@ namespace baza_uchet
                 using var command = new SqlCommand(@"
                     SELECT з.ID, COALESCE(з.[НомерРегистрации], з.[Номер]), з.[ДатаСоздания],
                         к.[Название], з.[Внебюджет], з.[Статус],
-                        CAST(CASE WHEN д.[Дата] IS NOT NULL AND NULLIF(д.[Номер], N'') IS NOT NULL
-                            THEN 1 ELSE 0 END AS bit)
+                        ISNULL(д.[Заключён], CAST(0 AS bit))
                     FROM dbo.[ЗаявкиНаКурсы] з
                     JOIN dbo.[Программы обучения] к ON к.ID = з.[НаправлениеId]
                     LEFT JOIN dbo.[ДоговорыНаКурсы] д ON д.[ЗаявкаId] = з.ID

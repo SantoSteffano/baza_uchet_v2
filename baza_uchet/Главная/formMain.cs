@@ -8,7 +8,29 @@ namespace baza_uchet
         public formMain()
         {
             InitializeComponent();
-            GridStyle.ApplyGrid(dataGridView1);
+            GridStyle.ApplyCardGrid(dataGridView1);
+            dataGridView1.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
+            dataGridView1.Columns.AddRange(
+                new DataGridViewTextBoxColumn { Name = "ID", DataPropertyName = "ID", Visible = false },
+                new DataGridViewTextBoxColumn
+                    { DataPropertyName = "НомерДела", HeaderText = "№ дела", MinimumWidth = 100, FillWeight = 20 },
+                new DataGridViewTextBoxColumn
+                    { DataPropertyName = "Фамилия", HeaderText = "Фамилия", MinimumWidth = 110, FillWeight = 28 },
+                new DataGridViewTextBoxColumn
+                    { DataPropertyName = "Имя", HeaderText = "Имя", MinimumWidth = 95, FillWeight = 23 },
+                new DataGridViewTextBoxColumn
+                    { DataPropertyName = "Отчество", HeaderText = "Отчество", MinimumWidth = 110, FillWeight = 28 },
+                new DataGridViewTextBoxColumn
+                {
+                    DataPropertyName = "ДатаРождения", HeaderText = "Дата рождения", MinimumWidth = 110, FillWeight = 23,
+                    DefaultCellStyle = new DataGridViewCellStyle { Format = "dd.MM.yyyy" }
+                },
+                new DataGridViewTextBoxColumn
+                    { DataPropertyName = "Телефон", HeaderText = "Телефон", MinimumWidth = 130, FillWeight = 28 },
+                new DataGridViewTextBoxColumn
+                    { DataPropertyName = "Гражданство", HeaderText = "Гражданство", MinimumWidth = 150, FillWeight = 40 });
+            BackColor = GridStyle.PageBack;
+            GridStyle.ApplyAccentButton(btnAdd);
 
             btnAdd.Click += btnAdd_Click;
         }
@@ -36,13 +58,14 @@ namespace baza_uchet
             {
                 using var connection = new SqlConnection(DbConfig.ConnectionString);
                 using var adapter = new SqlDataAdapter(@"
-                    SELECT с.ID, с.Имя, с.Фамилия, с.Отчество, п.Название AS [Программа обучения]
+                    SELECT с.ID, с.[НомерДела], с.[Фамилия], с.[Имя], с.[Отчество],
+                        с.[ДатаРождения], с.[Телефон], г.[Название] AS [Гражданство]
                     FROM Студенты с
-                    LEFT JOIN [Программы обучения] п ON с.ProgramId = п.ID", connection);
+                    LEFT JOIN dbo.[Гражданство] г ON г.ID = с.[ГражданствоId]
+                    ORDER BY с.ID DESC", connection);
                 var table = new DataTable();
                 adapter.Fill(table);
                 dataGridView1.DataSource = table;
-                GridStyle.ShrinkIdColumn(dataGridView1);
             }
             catch (SqlException error)
             {

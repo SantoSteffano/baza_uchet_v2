@@ -12,13 +12,8 @@ namespace baza_uchet
             GridStyle.ApplyHeaderBanner(lblHeader);
             GridStyle.ApplyGrid(dgvDirections);
             GridStyle.ApplyAccentButton(btnAddDirection);
-            dgvDirections.CurrentCellChanged += (_, _) =>
-                btnEditDirection.Enabled = dgvDirections.CurrentRow != null;
-            dgvDirections.CellDoubleClick += (_, e) =>
-            {
-                if (e.RowIndex >= 0)
-                    EditDirection();
-            };
+            LookupEditing.Arrange(this, lblHeader, dgvDirections, btnAddDirection, btnDeleteDirection, btnBackDirection,
+                EditDirection, lblYearFilter, cmbYearFilter, lblDepartmentFilter, cmbDepartmentFilter);
         }
 
         private void formDirections_Load(object sender, EventArgs e)
@@ -126,8 +121,6 @@ namespace baza_uchet
             if (FormNavigation.ShowDialog(this, editor) == DialogResult.OK)
                 LoadDirections();
         }
-
-        private void btnEditDirection_Click(object sender, EventArgs e) => EditDirection();
 
         private void EditDirection()
         {

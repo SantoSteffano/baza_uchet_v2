@@ -12,6 +12,8 @@ namespace baza_uchet
             GridStyle.ApplyHeaderBanner(lblHeader);
             GridStyle.ApplyGrid(dgvDepartments);
             GridStyle.ApplyAccentButton(btnAddDepartment);
+            LookupEditing.Arrange(this, lblHeader, dgvDepartments, btnAddDepartment, btnDeleteDepartment, btnBackDepartment,
+                () => LookupEditing.EditName(this, dgvDepartments, "Подразделения", LoadDepartments));
         }
 
         private void formDepartments_Load(object sender, EventArgs e)
@@ -32,19 +34,8 @@ namespace baza_uchet
 
         private void btnAddDepartment_Click(object sender, EventArgs e)
         {
-            string name = Microsoft.VisualBasic.Interaction.InputBox(
-                "Название подразделения:", "Добавление подразделения", "");
-
-            if (string.IsNullOrWhiteSpace(name))
-                return;
-
-            using var connection = new SqlConnection(DbConfig.ConnectionString);
-            connection.Open();
-            var command = new SqlCommand("INSERT INTO Подразделения (Название) VALUES (@name)", connection);
-            command.Parameters.AddWithValue("@name", name);
-            command.ExecuteNonQuery();
-
-            LoadDepartments();
+            if (LookupEditing.SaveName(this, "Подразделения"))
+                LoadDepartments();
         }
 
         private void btnDeleteDepartment_Click(object sender, EventArgs e)

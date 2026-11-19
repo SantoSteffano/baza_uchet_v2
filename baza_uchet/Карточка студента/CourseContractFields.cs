@@ -6,13 +6,19 @@ namespace baza_uchet
     {
         private const decimal MaxTuitionAmount = 9_999_999_999.99m;
         private static readonly CultureInfo AmountCulture = CultureInfo.GetCultureInfo("ru-RU");
-        private readonly TextBox _number = new() { MaxLength = 50 };
-        private readonly DateTimePicker _date = new() { Format = DateTimePickerFormat.Short, ShowCheckBox = true };
+        private readonly CheckBox _concluded = new() { Text = "Договор заключён", AutoSize = true };
+        private readonly TextBox _number = new() { MaxLength = 50, MaximumSize = new Size(180, 0) };
+        private readonly DateTimePicker _date = new()
+            { Format = DateTimePickerFormat.Short, ShowCheckBox = true, MaximumSize = new Size(135, 0) };
         private readonly TextBox _tuitionAmount = new()
-            { MaxLength = 24, PlaceholderText = "0,00", TextAlign = HorizontalAlignment.Right };
-        private readonly ComboBox _payerType = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-        private readonly ComboBox _relative = new() { DropDownStyle = ComboBoxStyle.DropDownList };
-        private readonly ComboBox _estimate = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+            { MaxLength = 24, PlaceholderText = "0,00", TextAlign = HorizontalAlignment.Right,
+                MaximumSize = new Size(180, 0) };
+        private readonly ComboBox _payerType = new()
+            { DropDownStyle = ComboBoxStyle.DropDownList, MaximumSize = new Size(255, 0), DropDownWidth = 320 };
+        private readonly ComboBox _relative = new()
+            { DropDownStyle = ComboBoxStyle.DropDownList, MaximumSize = new Size(300, 0), DropDownWidth = 430 };
+        private readonly ComboBox _estimate = new()
+            { DropDownStyle = ComboBoxStyle.DropDownList, MaximumSize = new Size(255, 0), DropDownWidth = 360 };
         private readonly TextBox _companyName = new() { MaxLength = 250 };
         private readonly TextBox _inn = new() { MaxLength = 12 };
         private readonly TextBox _kpp = new() { MaxLength = 9 };
@@ -46,7 +52,8 @@ namespace baza_uchet
             _company.Controls.Add(requisites);
 
             var contract = new GroupBox { Text = "Реквизиты и оплата", AutoSize = true, Dock = DockStyle.Top };
-            GridStyle.FillFieldSection(contract, 168, (new Label { Text = "Номер договора" }, _number),
+            GridStyle.FillFieldSection(contract, 155, 300, (new Label { Text = "" }, _concluded),
+                (new Label { Text = "Номер договора" }, _number),
                 (new Label { Text = "Дата договора" }, _date), (new Label { Text = "Сумма за обучение, ₽" }, _tuitionAmount),
                 (new Label { Text = "Смета" }, _estimate));
             var customer = new GroupBox
@@ -62,7 +69,7 @@ namespace baza_uchet
             customer.Controls.Add(customerFields);
             Controls.Add(customer);
             Controls.Add(contract);
-            Controls.Add(GridStyle.CreateHint("После сохранения номера и даты в списке отметится «Заключён договор»."));
+            Controls.Add(GridStyle.CreateHint("Отметьте «Договор заключён» после подписания договора."));
 
             _payerType.SelectedIndexChanged += (_, _) => UpdatePayerFields();
             _payerType.SelectedIndex = 0;
@@ -75,6 +82,7 @@ namespace baza_uchet
         public void LoadValues(Contract contract)
         {
             _number.Text = contract.Number;
+            _concluded.Checked = contract.Concluded;
             if (contract.Date is DateTime date)
                 _date.Value = date;
             _date.Checked = contract.Date.HasValue;
@@ -118,10 +126,12 @@ namespace baza_uchet
                 legalEntity ? EmptyAsNull(_ogrn.Text) : null,
                 legalEntity ? EmptyAsNull(_legalAddress.Text) : null,
                 legalEntity ? EmptyAsNull(_bankAccount.Text) : null,
-                legalEntity ? EmptyAsNull(_bik.Text) : null);
+                legalEntity ? EmptyAsNull(_bik.Text) : null, _concluded.Checked);
 
             if (contract.HasDetails && !contract.TuitionAmount.HasValue)
                 throw new ArgumentException("Укажите сумму за обучение на вкладке «Договор».");
+            if (contract.Concluded && (contract.Number is null || !contract.Date.HasValue))
+                throw new ArgumentException("Для заключённого договора укажите номер и дату.");
             return contract;
         }
 
@@ -148,8 +158,9 @@ namespace baza_uchet
 
         private static TableLayoutPanel CreateFieldsLayout()
         {
-            var layout = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 185));
+            var layout = new TableLayoutPanel { ColumnCount = 3, Dock = DockStyle.Top, AutoSize = true };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 155));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 300));
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
             return layout;
         }
@@ -174,10 +185,10 @@ namespace baza_uchet
         internal sealed record Contract(
             string? Number, DateTime? Date, decimal? TuitionAmount, int? EstimateId, PayerType Payer, int? RelativeId,
             string? CompanyName, string? Inn, string? Kpp, string? Ogrn, string? LegalAddress,
-            string? BankAccount, string? Bik)
+            string? BankAccount, string? Bik, bool Concluded)
         {
             public bool HasDetails => Number != null || Date.HasValue || TuitionAmount.HasValue ||
-                EstimateId.HasValue || Payer != PayerType.Applicant;
+                EstimateId.HasValue || Payer != PayerType.Applicant || Concluded;
         }
     }
 }

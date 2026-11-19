@@ -2,13 +2,13 @@ namespace baza_uchet
 {
     internal static class GridStyle
     {
-        public static readonly Color HeaderBack = Color.FromArgb(231, 239, 248);
-        public static readonly Color HeaderText = Color.FromArgb(23, 53, 84);
-        public static readonly Color PageBack = Color.FromArgb(244, 247, 250);
-        public static readonly Color Accent = Color.FromArgb(0, 120, 215);
-        public static readonly Color ApplicationAccent = Color.FromArgb(36, 76, 123);
+        public static readonly Color HeaderBack = Color.FromArgb(232, 244, 237);
+        public static readonly Color HeaderText = Color.FromArgb(40, 66, 54);
+        public static readonly Color PageBack = Color.FromArgb(245, 248, 246);
+        public static readonly Color Accent = Color.FromArgb(14, 140, 77);
+        public static readonly Color ApplicationAccent = Accent;
         public static readonly Color ExamBack = Color.FromArgb(255, 247, 222);
-        public static readonly Color ContractBack = Color.FromArgb(234, 242, 251);
+        public static readonly Color ContractBack = Color.FromArgb(235, 246, 239);
 
         public static void ApplyGrid(DataGridView grid)
         {
@@ -24,6 +24,7 @@ namespace baza_uchet
             grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             grid.GridColor = Color.FromArgb(225, 228, 232);
             grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
+            grid.EnableHeadersVisualStyles = false;
 
             grid.Font = new Font("Segoe UI", 10F);
             grid.RowTemplate.Height = 28;
@@ -45,7 +46,7 @@ namespace baza_uchet
             grid.EnableHeadersVisualStyles = false;
             grid.ColumnHeadersDefaultCellStyle.BackColor = HeaderBack;
             grid.ColumnHeadersDefaultCellStyle.ForeColor = HeaderText;
-            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(218, 232, 249);
+            grid.DefaultCellStyle.SelectionBackColor = Color.FromArgb(208, 234, 220);
             grid.DefaultCellStyle.SelectionForeColor = HeaderText;
             grid.RowTemplate.Height = 32;
         }
@@ -56,14 +57,26 @@ namespace baza_uchet
             BackColor = HeaderBack, ForeColor = HeaderText
         };
 
-        public static void FillFieldSection(GroupBox section, int labelWidth, params (Label Label, Control Field)[] fields)
+        public static void FillFieldSection(GroupBox section, int labelWidth,
+            params (Label Label, Control Field)[] fields) =>
+            FillFieldSection(section, labelWidth, 0, fields);
+
+        public static void FillFieldSection(GroupBox section, int labelWidth, int fieldWidth,
+            params (Label Label, Control Field)[] fields)
         {
             section.BackColor = Color.White;
             section.ForeColor = HeaderText;
             section.Padding = new Padding(12, 8, 12, 12);
             var layout = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, labelWidth));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.ColumnStyles.Add(fieldWidth > 0
+                ? new ColumnStyle(SizeType.Absolute, fieldWidth)
+                : new ColumnStyle(SizeType.Percent, 100));
+            if (fieldWidth > 0)
+            {
+                layout.ColumnCount = 3;
+                layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            }
             foreach (var (label, field) in fields)
             {
                 int row = layout.RowCount++;

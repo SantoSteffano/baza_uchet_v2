@@ -16,6 +16,7 @@ namespace baza_uchet
         private readonly string _table;
         private readonly DataGridView _rows = new();
         private readonly Button _delete = new() { Text = "Удалить", AutoSize = true, Enabled = false };
+        private readonly Button _edit = new() { Text = "Изменить", AutoSize = true, Enabled = false };
 
         public formCourseLookup(CourseLookup lookup)
         {
@@ -30,19 +31,27 @@ namespace baza_uchet
             GridStyle.ApplyGrid(_rows);
             _rows.Dock = DockStyle.Fill;
             _rows.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            _rows.CurrentCellChanged += (_, _) => _delete.Enabled = _rows.CurrentRow != null;
+            _rows.CurrentCellChanged += (_, _) => _edit.Enabled = _delete.Enabled = _rows.CurrentRow != null;
+            _rows.DataBindingComplete += (_, _) => _edit.Enabled = _delete.Enabled = _rows.CurrentRow != null;
+            _rows.CellDoubleClick += (_, e) =>
+            {
+                if (e.RowIndex >= 0)
+                    EditRow();
+            };
 
             var add = new Button { Text = "Добавить", AutoSize = true };
             GridStyle.ApplyAccentButton(add);
             add.Click += AddRow;
+            _edit.Click += (_, _) => EditRow();
             _delete.Click += DeleteRow;
             var close = new Button { Text = "Закрыть", AutoSize = true, DialogResult = DialogResult.Cancel };
             CancelButton = close;
 
-            var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true };
-            actions.Controls.AddRange(new Control[] { add, _delete, close });
+            var actions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 5, 0, 8) };
+            actions.Controls.AddRange(new Control[] { add, _edit, _delete, close });
             Controls.Add(_rows);
             Controls.Add(actions);
+            MinimumSize = new Size(540, 350);
         }
 
         protected override void OnShown(EventArgs e)
@@ -64,31 +73,35 @@ namespace baza_uchet
         }
 
         private void AddRow(object? sender, EventArgs e)
+            => SaveRow(null);
+
+        private void EditRow()
         {
-            string name = Microsoft.VisualBasic.Interaction.InputBox(
-                _estimates ? "Название сметы:" : "Название предмета:", Text).Trim();
-            if (name.Length == 0)
-                return;
+            if (_rows.CurrentRow?.Cells["ID"].Value is int id)
+                SaveRow(id);
+        }
 
-            string code = _estimates
-                ? Microsoft.VisualBasic.Interaction.InputBox("Код сметы:", Text).Trim()
-                : "";
-            if (_estimates && code.Length == 0)
+        private void SaveRow(int? id)
+        {
+            DataGridViewRow? row = id.HasValue ? _rows.CurrentRow : null;
+            using var editor = new formLookupEntry(id.HasValue ? "Изменить запись" : "Добавить запись",
+                "Название", row?.Cells["Название"].Value?.ToString() ?? "", codeLabel: _estimates ? "Код сметы" : null,
+                code: _estimates ? row?.Cells["Код"].Value?.ToString() ?? "" : "");
+            if (FormNavigation.ShowDialog(this, editor) != DialogResult.OK)
                 return;
-
-            if (name.Length > 200 || code.Length > 20)
-            {
-                Notice("Название должно содержать не более 200 символов, код сметы — не более 20.");
-                return;
-            }
 
             TryDatabase(connection =>
             {
                 string fields = _estimates ? "([Код], [Название]) VALUES (@code, @name)" : "([Название]) VALUES (@name)";
-                using var insert = new SqlCommand($"INSERT INTO {_table} {fields}", connection);
-                insert.Parameters.Add("@name", SqlDbType.NVarChar, 200).Value = name;
+                string update = _estimates ? "[Название] = @name, [Код] = @code" : "[Название] = @name";
+                using var insert = new SqlCommand(id.HasValue
+                    ? $"UPDATE {_table} SET {update} WHERE ID = @id"
+                    : $"INSERT INTO {_table} {fields}", connection);
+                insert.Parameters.Add("@name", SqlDbType.NVarChar, 200).Value = editor.EntryName;
+                if (id.HasValue)
+                    insert.Parameters.Add("@id", SqlDbType.Int).Value = id.Value;
                 if (_estimates)
-                    insert.Parameters.Add("@code", SqlDbType.NVarChar, 20).Value = code;
+                    insert.Parameters.Add("@code", SqlDbType.NVarChar, 20).Value = editor.EntryCode;
                 insert.ExecuteNonQuery();
                 Reload(connection);
             });
@@ -128,7 +141,7 @@ namespace baza_uchet
             }
             catch (SqlException exception) when (exception.Number == 547)
             {
-                Notice(_estimates ? "Смета используется в договоре." : "Предмет используется в подготовительном курсе.");
+                Notice(_estimates ? "Смета используется в договоре." : "Предмет используется в направлении.");
             }
             catch (SqlException exception) when (exception.Number is 2601 or 2627)
             {
