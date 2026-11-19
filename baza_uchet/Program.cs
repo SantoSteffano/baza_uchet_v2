@@ -11,6 +11,8 @@ namespace baza_uchet
 #if DEMO_PACKAGE
             if (args is ["--prepare-demo"])
                 return DemoDatabase.PrepareFromCommandLine();
+#endif
+#if DEMO_VERIFICATION
             if (args is ["--verify-demo"])
                 return DemoVerification.Run();
 #endif

@@ -8,6 +8,7 @@ on:
       - 'baza_uchet/**'
       - BazaUchetDev.sql
       - database/KladrSeed.sql.zip
+      - 'deployment/**'
       - .github/workflows/windows-demo.yml
 
 permissions:
@@ -25,7 +26,7 @@ jobs:
       - name: Publish the self-contained Windows app
         run: >
           dotnet publish baza_uchet/baza_uchet.csproj -c Release -r win-x64
-          --self-contained true -p:DemoPackage=true -p:DebugType=None -p:DebugSymbols=false
+          --self-contained true -p:DemoPackage=true -p:DemoVerification=true
           --output "${{ runner.temp }}/baza-uchet-demo"
       - name: Prepare and reopen the demo database on Windows
         shell: pwsh
@@ -58,12 +59,49 @@ jobs:
           path: ${{ runner.temp }}/baza-uchet-demo/verification
           if-no-files-found: ignore
           retention-days: 7
-      - name: Remove verification output from the application package
+      - name: Publish the application without verification code
         shell: pwsh
-        run: Remove-Item -Recurse -Force (Join-Path $env:RUNNER_TEMP 'baza-uchet-demo/verification')
+        run: >
+          dotnet publish baza_uchet/baza_uchet.csproj -c Release -r win-x64
+          --self-contained true -p:DemoPackage=true -p:DemoVerification=false
+          --output "${{ runner.temp }}/baza-uchet-usb"
+      - name: Include and verify the offline LocalDB installer
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'baza-uchet-usb'
+          $installer = Join-Path $folder 'SqlLocalDB.msi'
+          Invoke-WebRequest -Uri 'https://download.microsoft.com/download/3/8/d/38de7036-2433-4207-8eae-06e247e17b25/SqlLocalDB.msi' -OutFile $installer -TimeoutSec 180
+          $hash = (Get-FileHash -LiteralPath $installer -Algorithm SHA256).Hash
+          if ($hash -ne '224D483992EF60368DAC70CEA174DCFAF43A3CA06ADA331C67DC6119A26490F6') {
+            throw 'The LocalDB installer checksum does not match the verified download.'
+          }
+          $signature = Get-AuthenticodeSignature -LiteralPath $installer
+          if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') {
+            throw 'The LocalDB installer does not have a valid Microsoft signature.'
+          }
+          Write-Host "Microsoft LocalDB installer verified. SHA256 $hash"
+          $text = Get-Content -LiteralPath 'deployment/ПЕРЕД ЗАПУСКОМ.txt' -Raw -Encoding utf8
+          [System.IO.File]::WriteAllText((Join-Path $folder 'ПЕРЕД ЗАПУСКОМ.txt'), $text, [System.Text.UTF8Encoding]::new($true))
+      - name: Check the final offline package
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'baza-uchet-usb'
+          $app = Join-Path $folder 'baza_uchet.exe'
+          $process = Start-Process -FilePath $app -ArgumentList '--prepare-demo' -PassThru
+          if (-not $process.WaitForExit(120000)) { throw 'The final application database check timed out.' }
+          $log = Join-Path $folder 'demo-setup.log'
+          Get-Content -LiteralPath $log -Encoding utf8
+          if ($process.ExitCode -ne 0) { throw 'The final application could not open its database.' }
+          Remove-Item -LiteralPath $log
+          $expected = @('baza_uchet.exe', 'SqlLocalDB.msi', 'ПЕРЕД ЗАПУСКОМ.txt')
+          $files = @(Get-ChildItem -LiteralPath $folder -Recurse -Force)
+          if ($files.Count -ne $expected.Count -or @($files | Where-Object { $_.PSIsContainer -or $_.Name -notin $expected }).Count -ne 0) {
+            throw 'The offline package contains unexpected or missing files.'
+          }
+          $files | Select-Object Name, Length | Format-Table
       - uses: actions/upload-artifact@v7
         with:
           name: baza-uchet-demo-windows-x64
-          path: ${{ runner.temp }}/baza-uchet-demo
+          path: ${{ runner.temp }}/baza-uchet-usb
           if-no-files-found: error
           retention-days: 30

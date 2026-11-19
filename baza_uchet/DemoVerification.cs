@@ -1,4 +1,4 @@
-#if DEMO_PACKAGE
+#if DEMO_VERIFICATION
 using System.Drawing.Imaging;
 using System.Reflection;
 using Microsoft.Data.SqlClient;

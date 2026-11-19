@@ -14,6 +14,15 @@
 
   <PropertyGroup Condition="'$(DemoPackage)' == 'true'">
     <DefineConstants>$(DefineConstants);DEMO_PACKAGE</DefineConstants>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <DebugType>None</DebugType>
+    <DebugSymbols>false</DebugSymbols>
+  </PropertyGroup>
+
+  <PropertyGroup Condition="'$(DemoPackage)' == 'true' and '$(DemoVerification)' == 'true'">
+    <DefineConstants>$(DefineConstants);DEMO_VERIFICATION</DefineConstants>
   </PropertyGroup>
 
   <ItemGroup Condition="'$(DemoPackage)' == 'true'">
