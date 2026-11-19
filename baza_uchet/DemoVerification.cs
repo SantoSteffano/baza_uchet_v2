@@ -116,10 +116,18 @@ namespace baza_uchet
                         dictionary.Show();
                         Application.DoEvents();
                         Check(dictionary.Controls.Count > 0, "A dictionary failed to initialize.");
+                        if (dictionary is formDepartments or formProfiles)
+                            Capture(dictionary, output, dictionary.GetType().Name + ".png");
                         dictionary.Close();
                     }
                 }
                 report.Add("All dictionary windows opened and closed successfully.");
+                using (var entry = new formLookupEntry("Изменить запись", "Название", "ВШТЭ"))
+                {
+                    entry.Show();
+                    Capture(entry, output, "dictionary-entry.png");
+                    entry.Close();
+                }
                 using (var family = new formFamilyMember(studentId.Value, null))
                 {
                     family.Show();

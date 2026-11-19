@@ -32,6 +32,11 @@ namespace baza_uchet
             GridStyle.FillFieldSection(details, 152, (lblSeries, txtSeries), (lblNumber, txtNumber),
                 (lblDate, dtpDate), (lblIssuedBy, txtIssuedBy), (lblDeptCode, txtDeptCode),
                 (lblIssuePlace, txtIssuePlace), (lblStatus, cmbStatus));
+            txtSeries.MaximumSize = new Size(150, 0);
+            txtNumber.MaximumSize = new Size(200, 0);
+            dtpDate.MaximumSize = new Size(135, 0);
+            txtDeptCode.MaximumSize = new Size(150, 0);
+            cmbStatus.MaximumSize = new Size(200, 0);
             var body = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
             body.Controls.Add(details);
             body.Controls.Add(category);
@@ -81,6 +86,7 @@ namespace baza_uchet
             if (cmbGroup.SelectedValue is not int groupId)
             {
                 cmbDocType.Enabled = false;
+                ApplyGroupLayout(0);
                 return;
             }
 

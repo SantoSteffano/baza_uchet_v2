@@ -30,6 +30,8 @@ namespace baza_uchet
             grid.RowTemplate.Height = 28;
             grid.ColumnHeadersDefaultCellStyle.BackColor = HeaderBack;
             grid.ColumnHeadersDefaultCellStyle.ForeColor = HeaderText;
+            grid.ColumnHeadersDefaultCellStyle.SelectionBackColor = HeaderBack;
+            grid.ColumnHeadersDefaultCellStyle.SelectionForeColor = HeaderText;
             grid.ColumnHeadersDefaultCellStyle.Font = new Font(grid.Font, FontStyle.Bold);
             grid.ColumnHeadersDefaultCellStyle.Padding = new Padding(6, 4, 6, 4);
 
@@ -87,6 +89,11 @@ namespace baza_uchet
                 field.Dock = DockStyle.Fill;
                 field.Margin = new Padding(0, 4, 0, 4);
                 field.ForeColor = SystemColors.WindowText;
+                if (field is DateTimePicker date)
+                {
+                    date.Format = DateTimePickerFormat.Custom;
+                    date.CustomFormat = "dd.MM.yyyy";
+                }
                 layout.Controls.Add(label, 0, row);
                 layout.Controls.Add(field, 1, row);
             }
