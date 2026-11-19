@@ -14,6 +14,8 @@ namespace baza_uchet
             Directory.CreateDirectory(output);
             var report = new List<string>();
             int? studentId = null;
+            int? searchStudentId = null;
+            int? searchCitizenshipId = null;
             try
             {
                 using var connection = new SqlConnection(DbConfig.ConnectionString);
@@ -93,6 +95,20 @@ namespace baza_uchet
                     "The application list does not reflect the saved checkbox.");
                 report.Add("Contract amount and explicit concluded status round-trip through the forms and application list.");
                 Capture(card, output, "applications.png");
+                using (var country = new SqlCommand(@"
+                    INSERT INTO dbo.[Гражданство] ([Название])
+                    OUTPUT INSERTED.ID VALUES (N'Гражданство для проверки поиска');", connection))
+                    searchCitizenshipId = (int)country.ExecuteScalar()!;
+                using (var fixture = new SqlCommand(@"
+                    INSERT INTO dbo.[Студенты]
+                        ([Фамилия], [Имя], [ДатаРождения], [Пол], [ГражданствоId], [Телефон], [МестоРождения], [НомерДела])
+                    OUTPUT INSERTED.ID VALUES
+                        (N'Поисковый', N'Павел', '20070516', N'М', @country, N'+7 (921) 123-45-67', N'Демонстрация', N'ПОИСК-7');",
+                    connection))
+                {
+                    fixture.Parameters.AddWithValue("@country", searchCitizenshipId);
+                    searchStudentId = (int)fixture.ExecuteScalar()!;
+                }
                 using (var main = new formMain())
                 {
                     main.Show();
@@ -102,6 +118,45 @@ namespace baza_uchet
                         "The case-number column is not first.");
                     Check(!grid.Columns.Cast<DataGridViewColumn>().Any(column => column.DataPropertyName == "Программа обучения"),
                         "The old programme column is still visible.");
+                    int allRows = grid.Rows.Count;
+                    var text = Field<TextBox>(main, "_searchText");
+                    var citizenship = Field<ComboBox>(main, "_citizenshipFilter");
+                    var search = Field<Button>(main, "_searchButton");
+                    var clear = Field<Button>(main, "_clearButton");
+                    text.Text = "абитуриент   проверочный";
+                    search.PerformClick();
+                    Check(grid.Rows.Count == 1 && grid.Rows[0].Cells["ID"].Value.Equals(studentId),
+                        "Name search must support case-insensitive words in any order.");
+                    text.Text = "+79211234567";
+                    search.PerformClick();
+                    Check(grid.Rows.Count == 1 && grid.Rows[0].Cells["ID"].Value.Equals(searchStudentId),
+                        "Phone search must ignore stored formatting.");
+                    text.Text = "+7 (921) 123-45-67";
+                    search.PerformClick();
+                    Check(grid.Rows.Count == 1 && grid.Rows[0].Cells["ID"].Value.Equals(searchStudentId),
+                        "Formatted phone search failed.");
+                    text.Text = number;
+                    search.PerformClick();
+                    Check(grid.Rows.Count == 1 && grid.Rows[0].Cells["ID"].Value.Equals(studentId),
+                        "Case-number search failed.");
+                    citizenship.SelectedValue = searchCitizenshipId;
+                    search.PerformClick();
+                    Check(grid.Rows.Count == 0, "Citizenship and text must be combined.");
+                    text.Clear();
+                    search.PerformClick();
+                    Check(grid.Rows.Count == 1 && grid.Rows[0].Cells["ID"].Value.Equals(searchStudentId),
+                        "Citizenship-only search failed.");
+                    citizenship.SelectedIndex = 0;
+                    foreach (string literal in new[] { "%", "_", "[", "'", "' OR 1=1--" })
+                    {
+                        text.Text = literal;
+                        search.PerformClick();
+                        Check(grid.Rows.Count == 0, "Search must treat SQL syntax and wildcards as literal input.");
+                    }
+                    clear.PerformClick();
+                    Check(grid.Rows.Count == allRows && text.Text.Length == 0 && citizenship.SelectedValue is 0,
+                        "Clear must reset both filters and restore the list.");
+                    report.Add("Verified name, formatted phone, case number, citizenship, combined filters, literal input, and clear.");
                     Capture(main, output, "applicants.png");
                     main.Close();
                 }
@@ -162,8 +217,11 @@ namespace baza_uchet
                         DELETE б FROM dbo.[БаллыИспытаний] б
                             JOIN dbo.[ЗаявкиНаКурсы] з ON з.ID = б.[ЗаявкаId] WHERE з.[СтудентId] = @id;
                         DELETE FROM dbo.[ЗаявкиНаКурсы] WHERE [СтудентId] = @id;
-                        DELETE FROM dbo.[Студенты] WHERE ID = @id;", connection);
+                        DELETE FROM dbo.[Студенты] WHERE ID IN (@id, @searchStudent);
+                        DELETE FROM dbo.[Гражданство] WHERE ID = @searchCountry;", connection);
                     command.Parameters.AddWithValue("@id", studentId.Value);
+                    command.Parameters.AddWithValue("@searchStudent", (object?)searchStudentId ?? DBNull.Value);
+                    command.Parameters.AddWithValue("@searchCountry", (object?)searchCitizenshipId ?? DBNull.Value);
                     command.ExecuteNonQuery();
                 }
             }

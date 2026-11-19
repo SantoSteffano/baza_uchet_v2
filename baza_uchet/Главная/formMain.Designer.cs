@@ -93,9 +93,9 @@
             // 
             dataGridView1.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             dataGridView1.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
-            dataGridView1.Location = new Point(12, 96);
+            dataGridView1.Location = new Point(12, 126);
             dataGridView1.Name = "dataGridView1";
-            dataGridView1.Size = new Size(1112, 491);
+            dataGridView1.Size = new Size(1112, 461);
             dataGridView1.TabIndex = 4;
             dataGridView1.CellDoubleClick += dataGridView1_CellDoubleClick;
             // 
