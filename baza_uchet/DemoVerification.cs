@@ -159,6 +159,7 @@ namespace baza_uchet
                 report.Add("Contract amount and explicit concluded status round-trip through the forms and application list.");
                 Capture(card, output, "applications.png");
                 ReportVerification.Run(connection, studentId.Value, applicationId, output, report);
+                VerifyApplicationDeletion(card, connection, studentId.Value, applicationId, output, report);
                 using (var country = new SqlCommand(@"
                     INSERT INTO dbo.[Гражданство] ([Название])
                     OUTPUT INSERTED.ID VALUES (N'Гражданство для проверки поиска');", connection))
@@ -289,6 +290,94 @@ namespace baza_uchet
                     command.ExecuteNonQuery();
                 }
             }
+        }
+
+        private static void VerifyApplicationDeletion(formStudentCard card, SqlConnection connection, int studentId,
+            int applicationId, string output, List<string> report)
+        {
+            int Scalar(string sql)
+            {
+                using var command = new SqlCommand(sql, connection);
+                command.Parameters.AddWithValue("@student", studentId);
+                command.Parameters.AddWithValue("@application", applicationId);
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
+            void Reload() => typeof(formStudentCard).GetMethod("LoadCourseApplications",
+                BindingFlags.NonPublic | BindingFlags.Instance)!.Invoke(card, new object?[] { null });
+
+            var grid = Field<DataGridView>(card, "_courseApplications");
+            var delete = Field<Button>(card, "_deleteCourseApplication");
+            int directionId = Scalar("SELECT [НаправлениеId] FROM dbo.[ЗаявкиНаКурсы] WHERE ID = @application;");
+            Scalar(@"
+                INSERT INTO dbo.[БаллыИспытаний] ([ЗаявкаId], [НаправлениеId], [ПредметId], [Балл])
+                    SELECT з.ID, з.[НаправлениеId], п.[ПредметId], 75
+                    FROM dbo.[ЗаявкиНаКурсы] з
+                    JOIN dbo.[ПредметыНаправлений] п ON п.[НаправлениеId] = з.[НаправлениеId]
+                    WHERE з.ID = @application;
+                UPDATE dbo.[ДоговорыНаКурсы] SET [Заключён] = 1 WHERE [ЗаявкаId] = @application;
+                SELECT 1;");
+            int scoreCount = Scalar("SELECT COUNT(*) FROM dbo.[БаллыИспытаний] WHERE [ЗаявкаId] = @application;");
+            Check(scoreCount > 0, "Application deletion requires a fixture with saved exam marks.");
+            bool HasApplicationAndDetails() =>
+                Scalar("SELECT COUNT(*) FROM dbo.[ЗаявкиНаКурсы] WHERE ID = @application AND [СтудентId] = @student;") == 1 &&
+                Scalar("SELECT COUNT(*) FROM dbo.[ДоговорыНаКурсы] WHERE [ЗаявкаId] = @application AND [Заключён] = 1;") == 1 &&
+                Scalar("SELECT COUNT(*) FROM dbo.[БаллыИспытаний] WHERE [ЗаявкаId] = @application;") == scoreCount;
+            Check(!formStudentCard.DeleteStoredCourseApplication(int.MaxValue, applicationId) && HasApplicationAndDetails(),
+                "An application cannot be deleted through another applicant's card.");
+            int otherApplication = Scalar(@"
+                INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [НаправлениеId], [НомерРегистрации], [Внебюджет])
+                    OUTPUT INSERTED.ID
+                    SELECT @student, [НаправлениеId], N'ПРОВЕРКА-УДАЛЕНИЯ-ОСТАВИТЬ', 0
+                    FROM dbo.[ЗаявкиНаКурсы] WHERE ID = @application;");
+            try
+            {
+                Scalar(@"
+                    CREATE TABLE dbo.[СвязиЗаявленияДляПроверки]
+                    (
+                        [ЗаявкаId] int NOT NULL REFERENCES dbo.[ЗаявкиНаКурсы](ID)
+                    );
+                    INSERT INTO dbo.[СвязиЗаявленияДляПроверки] VALUES (@application);
+                    SELECT 1;");
+                try
+                {
+                    bool blocked = false;
+                    try { formStudentCard.DeleteStoredCourseApplication(studentId, applicationId); }
+                    catch (SqlException error) when (error.Number == 547) { blocked = true; }
+                    Check(blocked && HasApplicationAndDetails(),
+                        "A blocked application deletion must roll back its contract and marks.");
+                }
+                finally { Scalar("DROP TABLE dbo.[СвязиЗаявленияДляПроверки]; SELECT 1;"); }
+
+                Reload();
+                Application.DoEvents();
+                Check(delete.Enabled, "The selected application must enable deletion.");
+                Check(formStudentCard.DeleteStoredCourseApplication(studentId, applicationId), "Application deletion failed.");
+                Check(Scalar("SELECT COUNT(*) FROM dbo.[ЗаявкиНаКурсы] WHERE ID = @application;") == 0 &&
+                    Scalar("SELECT COUNT(*) FROM dbo.[ДоговорыНаКурсы] WHERE [ЗаявкаId] = @application;") == 0 &&
+                    Scalar("SELECT COUNT(*) FROM dbo.[БаллыИспытаний] WHERE [ЗаявкаId] = @application;") == 0,
+                    "Deleting an application must physically remove it, its contract and its marks.");
+                Check(Scalar("SELECT COUNT(*) FROM dbo.[Студенты] WHERE ID = @student;") == 1 &&
+                    ReportData.LoadDirections().Any(direction => direction.Id == directionId),
+                    "Deleting an application must preserve its applicant and direction.");
+                Check(!formStudentCard.DeleteStoredCourseApplication(studentId, applicationId), "Repeated deletion must be harmless.");
+                Check(ReportData.LoadApplications(new()).All(row => row.ApplicationId != applicationId),
+                    "A deleted application must disappear from reports.");
+                Reload();
+                Application.DoEvents();
+                Check(grid.Rows.Count == 1 && grid.Rows[0].Cells["ID"].Value is int remaining && remaining == otherApplication,
+                    "The applicant's other application must remain in the reloaded card.");
+                Check(formStudentCard.DeleteStoredCourseApplication(studentId, otherApplication),
+                    "An application without a contract or marks must also be deletable.");
+                Reload();
+                Application.DoEvents();
+                Check(grid.Rows.Count == 0 && !delete.Enabled && !Field<Button>(card, "_editCourseApplication").Enabled &&
+                    !Field<Button>(card, "_printCourseContract").Enabled && !Field<Button>(card, "_saveExamScores").Enabled &&
+                    Field<DataGridView>(card, "_examScores").Rows.Count == 0,
+                    "Deleting the last application must clear exam marks and disable record actions.");
+                Capture(card, output, "applications-after-deletion.png");
+                report.Add("Application deletion verified: physical removal of the selected application, signed contract and marks; wrong-owner protection, rollback on foreign-key failure, other application preservation, repeated deletion and empty-card refresh.");
+            }
+            finally { formStudentCard.DeleteStoredCourseApplication(studentId, otherApplication); }
         }
 
         private static T Field<T>(object instance, string name) =>

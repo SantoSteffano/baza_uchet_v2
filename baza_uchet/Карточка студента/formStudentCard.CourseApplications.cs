@@ -13,6 +13,7 @@ namespace baza_uchet
         };
         private readonly Button _editCourseApplication = new() { Text = "Открыть", Enabled = false };
         private readonly Button _printCourseContract = new() { Text = "Договор / печать", Enabled = false };
+        private readonly Button _deleteCourseApplication = new() { Text = "Удалить заявление", Enabled = false };
         private readonly Button _saveExamScores = new() { Text = "Сохранить баллы", AutoSize = true, Enabled = false };
         private readonly Label _examMessage = new() { Dock = DockStyle.Top, AutoSize = true };
         private bool _loadingCourseApplications;
@@ -26,7 +27,7 @@ namespace baza_uchet
                 { Name = "Number", HeaderText = "№ заявления", MinimumWidth = 160, FillWeight = 55 });
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
                 { HeaderText = "Дата", DefaultCellStyle = new DataGridViewCellStyle { Format = "dd.MM.yyyy" }, MinimumWidth = 88, FillWeight = 28 });
-            _courseApplications.Columns.Add(new DataGridViewTextBoxColumn { HeaderText = "Направление", FillWeight = 100 });
+            _courseApplications.Columns.Add(new DataGridViewTextBoxColumn { Name = "Direction", HeaderText = "Направление", FillWeight = 100 });
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
                 { Name = "Basis", HeaderText = "Основание", MinimumWidth = 92, FillWeight = 30 });
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
@@ -36,9 +37,7 @@ namespace baza_uchet
             _courseApplications.CellFormatting += FormatRecordCell;
             _courseApplications.CurrentCellChanged += (_, _) =>
             {
-                _editCourseApplication.Enabled = SelectedCourseApplicationId.HasValue;
-                _printCourseContract.Enabled = SelectedCourseApplicationId.HasValue &&
-                    _courseApplications.CurrentRow?.Cells["Basis"].Value as string == "Внебюджет";
+                UpdateCourseApplicationActions();
                 if (!_loadingCourseApplications)
                     LoadExamScores();
             };
@@ -60,6 +59,7 @@ namespace baza_uchet
                 if (_studentId is int studentId && SelectedCourseApplicationId is int applicationId)
                     formReportPreview.OpenContract(this, studentId, applicationId);
             };
+            _deleteCourseApplication.Click += DeleteCourseApplication;
             GridStyle.ApplyCardGrid(_examScores);
             _examScores.Dock = DockStyle.Fill;
             _examScores.ReadOnly = false;
@@ -95,7 +95,7 @@ namespace baza_uchet
                 Panel1MinSize = 105,
                 Panel2MinSize = 110
             };
-            AddRecordTable(panels.Panel1, _courseApplications, add, _editCourseApplication, _printCourseContract);
+            AddRecordTable(panels.Panel1, _courseApplications, add, _editCourseApplication, _printCourseContract, _deleteCourseApplication);
             panels.Panel2.Controls.Add(_examPanel);
             tabPage4.Padding = new Padding(10);
             tabPage4.Controls.Add(panels);
@@ -108,6 +108,72 @@ namespace baza_uchet
 
         private int? SelectedCourseApplicationId =>
             _courseApplications.CurrentRow?.Cells["ID"].Value is int id ? id : null;
+
+        private void UpdateCourseApplicationActions()
+        {
+            bool selected = !_loadingCourseApplications && SelectedCourseApplicationId.HasValue;
+            _editCourseApplication.Enabled = _deleteCourseApplication.Enabled = selected;
+            _printCourseContract.Enabled = selected &&
+                _courseApplications.CurrentRow?.Cells["Basis"].Value as string == "Внебюджет";
+        }
+
+        private void DeleteCourseApplication(object? sender, EventArgs e)
+        {
+            if (_studentId is not int studentId || SelectedCourseApplicationId is not int applicationId)
+                return;
+
+            string? number = _courseApplications.CurrentRow?.Cells["Number"].Value?.ToString();
+            string? direction = _courseApplications.CurrentRow?.Cells["Direction"].Value?.ToString();
+            var answer = MessageBox.Show(this,
+                $"Удалить заявление «{number}»?\nНаправление: {direction}\n\n" +
+                "Заявление, его договор и баллы вступительных испытаний будут удалены из базы данных.",
+                "Удаление заявления", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2);
+            if (answer != DialogResult.Yes) return;
+
+            try
+            {
+                bool deleted = DeleteStoredCourseApplication(studentId, applicationId);
+                LoadCourseApplications();
+                if (!deleted)
+                    ApplicationsNotice("Заявление уже удалено или недоступно. Список обновлён.");
+            }
+            catch (SqlException error) when (error.Number == 547)
+            {
+                ApplicationsNotice("Удаление отменено: на заявление ссылаются другие данные.");
+            }
+            catch (SqlException)
+            {
+                ApplicationsNotice("Не удалось удалить заявление. Проверьте подключение к базе и повторите попытку.");
+            }
+        }
+
+        internal static bool DeleteStoredCourseApplication(int studentId, int applicationId)
+        {
+            using var connection = new SqlConnection(DbConfig.ConnectionString);
+            connection.Open();
+            using var transaction = connection.BeginTransaction();
+            using var command = new SqlCommand(@"
+                SET XACT_ABORT ON;
+                SET NOCOUNT ON;
+                IF NOT EXISTS (
+                    SELECT 1 FROM dbo.[ЗаявкиНаКурсы] WITH (UPDLOCK, HOLDLOCK)
+                    WHERE ID = @application AND [СтудентId] = @student
+                )
+                BEGIN
+                    SELECT CAST(0 AS bit);
+                    RETURN;
+                END;
+
+                DELETE FROM dbo.[ДоговорыНаКурсы] WHERE [ЗаявкаId] = @application AND [СтудентId] = @student;
+                DELETE FROM dbo.[БаллыИспытаний] WHERE [ЗаявкаId] = @application;
+                DELETE FROM dbo.[ЗаявкиНаКурсы] WHERE ID = @application AND [СтудентId] = @student;
+                SELECT CAST(1 AS bit);", connection, transaction);
+            command.Parameters.Add("@application", SqlDbType.Int).Value = applicationId;
+            command.Parameters.Add("@student", SqlDbType.Int).Value = studentId;
+            bool deleted = command.ExecuteScalar() is true;
+            transaction.Commit();
+            return deleted;
+        }
 
         private static void FormatRecordCell(object? sender, DataGridViewCellFormattingEventArgs e)
         {
@@ -187,7 +253,7 @@ namespace baza_uchet
             finally
             {
                 _loadingCourseApplications = false;
-                _editCourseApplication.Enabled = SelectedCourseApplicationId.HasValue;
+                UpdateCourseApplicationActions();
                 LoadExamScores();
             }
         }
