@@ -245,13 +245,6 @@ namespace baza_uchet
             LoadStudents();
         }
 
-        private void профилиToolStripMenuItem_Click(object sender, EventArgs e)
-        {
-            using var form = new formProfiles();
-            FormNavigation.ShowDialog(this, form);
-            LoadStudents();
-        }
-
         private void годыНабораToolStripMenuItem_Click(object sender, EventArgs e)
         {
             using var form = new formAdmissionYears();

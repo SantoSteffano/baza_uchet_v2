@@ -158,7 +158,7 @@ namespace baza_uchet
             }
             catch (SqlException error) when (error.Number == 547)
             {
-                MessageBox.Show(this, "Направление используется в заявлениях, карточках или профилях.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                MessageBox.Show(this, "Направление используется в заявлениях или карточках абитуриентов.", "Ошибка", MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
             catch (SqlException)
             {

@@ -36,13 +36,6 @@ BEGIN TRY
             [ГодНабораId] int NOT NULL REFERENCES dbo.[ГодыНабора](ID)
         );
 
-        CREATE TABLE dbo.[Профили]
-        (
-            ID int IDENTITY PRIMARY KEY,
-            [Название] nvarchar(200) NOT NULL,
-            [НаправлениеId] int NOT NULL REFERENCES dbo.[Программы обучения](ID)
-        );
-
         CREATE TABLE dbo.[Гражданство]
         (
             ID int IDENTITY PRIMARY KEY,
@@ -585,6 +578,9 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM sys.indexes
         WHERE object_id = OBJECT_ID(N'dbo.ДокументыАбитуриента') AND name = N'IX_ДокументыАбитуриента_Студент')
         CREATE INDEX [IX_ДокументыАбитуриента_Студент] ON dbo.[ДокументыАбитуриента] ([СтудентId]);
+
+    -- В приёме на подготовительное отделение отдельный справочник профилей не используется.
+    DROP TABLE IF EXISTS dbo.[Профили];
 
     COMMIT TRANSACTION;
 END TRY

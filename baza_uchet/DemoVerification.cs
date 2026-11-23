@@ -43,6 +43,34 @@ namespace baza_uchet
                 Check(Field<TextBox>(card, "txtCaseNumber").Text == number, "The case number changed on a repeated save.");
                 report.Add("New and repeated card saves retain the generated case number.");
 
+                int directionsBeforeUpgrade;
+                using (var legacyProfiles = new SqlCommand(@"
+                    IF OBJECT_ID(N'dbo.Профили', N'U') IS NOT NULL
+                        THROW 50300, N'The fresh schema still contains the removed dictionary.', 1;
+                    CREATE TABLE dbo.[Профили]
+                    (
+                        ID int IDENTITY PRIMARY KEY,
+                        [Название] nvarchar(200) NOT NULL,
+                        [НаправлениеId] int NOT NULL REFERENCES dbo.[Программы обучения](ID)
+                    );
+                    INSERT INTO dbo.[Профили] ([Название], [НаправлениеId])
+                        SELECT TOP (1) N'Профиль прежней версии', ID FROM dbo.[Программы обучения] ORDER BY ID;
+                    SELECT COUNT(*) FROM dbo.[Программы обучения];", connection))
+                    directionsBeforeUpgrade = (int)legacyProfiles.ExecuteScalar()!;
+                Check(DemoDatabase.PrepareFromCommandLine() == 0, "Upgrading the schema with a legacy profile failed.");
+                using (var upgraded = new SqlCommand(@"
+                    SELECT CASE WHEN OBJECT_ID(N'dbo.Профили', N'U') IS NULL THEN 1 ELSE 0 END,
+                        (SELECT COUNT(*) FROM dbo.[Программы обучения]),
+                        (SELECT COUNT(*) FROM dbo.[Студенты] WHERE ID = @student);", connection))
+                {
+                    upgraded.Parameters.AddWithValue("@student", studentId ?? throw new InvalidOperationException("The saved card has no ID."));
+                    using var reader = upgraded.ExecuteReader();
+                    Check(reader.Read() && reader.GetInt32(0) == 1 && reader.GetInt32(1) == directionsBeforeUpgrade &&
+                        reader.GetInt32(2) == 1, "Removing the old dictionary must preserve directions and applicant cards.");
+                }
+                File.Delete(Path.Combine(AppContext.BaseDirectory, "demo-setup.log"));
+                report.Add("Fresh schema excludes profiles; upgrading a populated legacy dictionary removes it and preserves directions and applicant cards.");
+
                 Field<TabControl>(card, "tabControl1").SelectedTab = Field<TabPage>(card, "tabPage5");
                 Capture(card, output, "education.png");
                 int applicationId;
@@ -164,7 +192,7 @@ namespace baza_uchet
                 report.Add("Applicant columns and compact field dimensions verified.");
                 card.Close();
                 foreach (Form dictionary in new Form[] { new formDepartments(), new formCitizenships(), new formLanguages(),
-                    new formDocuments(), new formProfiles(), new formAdmissionYears(), new formDirections(),
+                    new formDocuments(), new formAdmissionYears(), new formDirections(),
                     new formCourseLookup(CourseLookup.Subjects), new formCourseLookup(CourseLookup.Estimates) })
                 {
                     using (dictionary)
@@ -172,7 +200,7 @@ namespace baza_uchet
                         dictionary.Show();
                         Application.DoEvents();
                         Check(dictionary.Controls.Count > 0, "A dictionary failed to initialize.");
-                        if (dictionary is formDepartments or formProfiles or formAdmissionYears)
+                        if (dictionary is formDepartments or formAdmissionYears)
                             Capture(dictionary, output, dictionary.GetType().Name + ".png");
                         dictionary.Close();
                     }

@@ -37,7 +37,6 @@
             справочникиToolStripMenuItem = new ToolStripMenuItem();
             подразделенияToolStripMenuItem1 = new ToolStripMenuItem();
             направленияToolStripMenuItem1 = new ToolStripMenuItem();
-            профилиToolStripMenuItem1 = new ToolStripMenuItem();
             языкиИзученияToolStripMenuItem1 = new ToolStripMenuItem();
             гражданствоToolStripMenuItem1 = new ToolStripMenuItem();
             документыToolStripMenuItem1 = new ToolStripMenuItem();
@@ -110,7 +109,7 @@
             // 
             // справочникиToolStripMenuItem
             // 
-            справочникиToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { подразделенияToolStripMenuItem1, направленияToolStripMenuItem1, профилиToolStripMenuItem1, языкиИзученияToolStripMenuItem1, гражданствоToolStripMenuItem1, документыToolStripMenuItem1, годыНабораToolStripMenuItem1, предметыToolStripMenuItem, сметыToolStripMenuItem });
+            справочникиToolStripMenuItem.DropDownItems.AddRange(new ToolStripItem[] { подразделенияToolStripMenuItem1, направленияToolStripMenuItem1, языкиИзученияToolStripMenuItem1, гражданствоToolStripMenuItem1, документыToolStripMenuItem1, годыНабораToolStripMenuItem1, предметыToolStripMenuItem, сметыToolStripMenuItem });
             справочникиToolStripMenuItem.Name = "справочникиToolStripMenuItem";
             справочникиToolStripMenuItem.Size = new Size(94, 20);
             справочникиToolStripMenuItem.Text = "Справочники";
@@ -128,13 +127,6 @@
             направленияToolStripMenuItem1.Size = new Size(180, 22);
             направленияToolStripMenuItem1.Text = "Направления";
             направленияToolStripMenuItem1.Click += направленияToolStripMenuItem_Click;
-            //
-            // профилиToolStripMenuItem1
-            //
-            профилиToolStripMenuItem1.Name = "профилиToolStripMenuItem1";
-            профилиToolStripMenuItem1.Size = new Size(180, 22);
-            профилиToolStripMenuItem1.Text = "Профили";
-            профилиToolStripMenuItem1.Click += профилиToolStripMenuItem_Click;
             //
             // языкиИзученияToolStripMenuItem1
             //
@@ -210,7 +202,6 @@
         private ToolStripMenuItem справочникиToolStripMenuItem;
         private ToolStripMenuItem подразделенияToolStripMenuItem1;
         private ToolStripMenuItem направленияToolStripMenuItem1;
-        private ToolStripMenuItem профилиToolStripMenuItem1;
         private ToolStripMenuItem языкиИзученияToolStripMenuItem1;
         private ToolStripMenuItem гражданствоToolStripMenuItem1;
         private ToolStripMenuItem документыToolStripMenuItem1;

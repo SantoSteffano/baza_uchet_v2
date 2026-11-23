@@ -32,8 +32,6 @@ FROM (
     UNION ALL
     SELECT N'Программы обучения' AS [Таблица], 4 AS [Ожидалось], COUNT_BIG(*) AS [Выгружено] FROM [Учет_Студентов].dbo.[Программы обучения]
     UNION ALL
-    SELECT N'Профили' AS [Таблица], 0 AS [Ожидалось], COUNT_BIG(*) AS [Выгружено] FROM [Учет_Студентов].dbo.[Профили]
-    UNION ALL
     SELECT N'Гражданство' AS [Таблица], 255 AS [Ожидалось], COUNT_BIG(*) AS [Выгружено] FROM [Учет_Студентов].dbo.[Гражданство]
     UNION ALL
     SELECT N'ЯзыкиИзучения' AS [Таблица], 8 AS [Ожидалось], COUNT_BIG(*) AS [Выгружено] FROM [Учет_Студентов].dbo.[ЯзыкиИзучения]
@@ -310,29 +308,6 @@ BEGIN TRY
 
     IF (SELECT COUNT(*) FROM #Program) <> (SELECT COUNT(*) FROM #ProgramSource)
         THROW 50206, N'Не удалось сопоставить справочник «Программы обучения».', 1;
-
-
-    SELECT s.ID AS OldId, s.[Название] AS [Название], pr.NewId AS [НаправлениеId]
-    INTO #ProfileSource
-    FROM [Учет_Студентов].dbo.[Профили] s
-    LEFT JOIN #Program pr ON pr.OldId = s.[НаправлениеId];
-    IF EXISTS (
-        SELECT p.OldId FROM #ProfileSource p
-        JOIN dbo.[Профили] d WITH (TABLOCKX, HOLDLOCK) ON d.[Название] = p.[Название] COLLATE DATABASE_DEFAULT AND d.[НаправлениеId] = p.[НаправлениеId]
-        GROUP BY p.OldId HAVING COUNT(*) > 1
-    )
-        THROW 50205, N'Неоднозначное совпадение в справочнике «Профили».', 1;
-
-    INSERT INTO dbo.[Профили] ([Название], [НаправлениеId])
-    SELECT DISTINCT p.[Название] COLLATE DATABASE_DEFAULT, p.[НаправлениеId]
-    FROM #ProfileSource p
-    WHERE NOT EXISTS (SELECT 1 FROM dbo.[Профили] d WITH (TABLOCKX, HOLDLOCK) WHERE d.[Название] = p.[Название] COLLATE DATABASE_DEFAULT AND d.[НаправлениеId] = p.[НаправлениеId]);
-
-    SELECT p.OldId, d.ID AS NewId INTO #Profile
-    FROM #ProfileSource p JOIN dbo.[Профили] d ON d.[Название] = p.[Название] COLLATE DATABASE_DEFAULT AND d.[НаправлениеId] = p.[НаправлениеId];
-
-    IF (SELECT COUNT(*) FROM #Profile) <> (SELECT COUNT(*) FROM #ProfileSource)
-        THROW 50206, N'Не удалось сопоставить справочник «Профили».', 1;
 
 
     SELECT s.ID AS OldId, s.[Название] AS [Название], s.[ТипДокументаId] AS [ТипДокументаId]

@@ -104,7 +104,6 @@
             tabPage3 = new TabPage();
             tabPage4 = new TabPage();
             btnBackCard = new Button();
-            btnPrintCard = new Button();
             btnSaveCard = new Button();
             lblStudentName = new Label();
             tabControl1.SuspendLayout();
@@ -931,20 +930,10 @@
             btnBackCard.Location = new Point(729, 567);
             btnBackCard.Name = "btnBackCard";
             btnBackCard.Size = new Size(115, 43);
-            btnBackCard.TabIndex = 1;
+            btnBackCard.TabIndex = 2;
             btnBackCard.Text = "Назад";
             btnBackCard.UseVisualStyleBackColor = true;
             btnBackCard.Click += btnBackCard_Click;
-            // 
-            // btnPrintCard
-            // 
-            btnPrintCard.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
-            btnPrintCard.Location = new Point(608, 567);
-            btnPrintCard.Name = "btnPrintCard";
-            btnPrintCard.Size = new Size(115, 43);
-            btnPrintCard.TabIndex = 2;
-            btnPrintCard.Text = "Отчеты";
-            btnPrintCard.UseVisualStyleBackColor = true;
             // 
             // btnSaveCard
             // 
@@ -953,10 +942,10 @@
             btnSaveCard.FlatAppearance.BorderSize = 0;
             btnSaveCard.FlatStyle = FlatStyle.Flat;
             btnSaveCard.ForeColor = Color.White;
-            btnSaveCard.Location = new Point(487, 567);
+            btnSaveCard.Location = new Point(608, 567);
             btnSaveCard.Name = "btnSaveCard";
             btnSaveCard.Size = new Size(115, 43);
-            btnSaveCard.TabIndex = 4;
+            btnSaveCard.TabIndex = 1;
             btnSaveCard.Text = "Сохранить";
             btnSaveCard.UseVisualStyleBackColor = false;
             btnSaveCard.Click += btnSaveCard_Click;
@@ -980,7 +969,6 @@
             BackColor = Color.FromArgb(244, 245, 247);
             ClientSize = new Size(860, 623);
             Controls.Add(lblStudentName);
-            Controls.Add(btnPrintCard);
             Controls.Add(btnSaveCard);
             Controls.Add(btnBackCard);
             Controls.Add(tabControl1);
@@ -1049,7 +1037,6 @@
         private TabPage tabPage3;
         private TabPage tabPage4;
         private Button btnBackCard;
-        private Button btnPrintCard;
         private Button btnSaveCard;
         private Label lblStudentName;
         private TabPage tabPage6;
