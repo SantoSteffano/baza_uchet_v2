@@ -53,6 +53,11 @@ namespace baza_uchet
             GridStyle.ApplyAccentButton(btnAdd);
 
             btnAdd.Click += btnAdd_Click;
+            btnPrint.Click += (_, _) =>
+            {
+                using var reports = new formReports();
+                FormNavigation.ShowDialog(this, reports);
+            };
         }
 
         private void InitializeSearch()

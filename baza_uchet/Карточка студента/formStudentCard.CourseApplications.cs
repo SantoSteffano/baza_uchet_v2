@@ -12,6 +12,7 @@ namespace baza_uchet
             Text = "Вступительные испытания", Dock = DockStyle.Fill, Padding = new Padding(10)
         };
         private readonly Button _editCourseApplication = new() { Text = "Открыть", Enabled = false };
+        private readonly Button _printCourseContract = new() { Text = "Договор / печать", Enabled = false };
         private readonly Button _saveExamScores = new() { Text = "Сохранить баллы", AutoSize = true, Enabled = false };
         private readonly Label _examMessage = new() { Dock = DockStyle.Top, AutoSize = true };
         private bool _loadingCourseApplications;
@@ -36,6 +37,8 @@ namespace baza_uchet
             _courseApplications.CurrentCellChanged += (_, _) =>
             {
                 _editCourseApplication.Enabled = SelectedCourseApplicationId.HasValue;
+                _printCourseContract.Enabled = SelectedCourseApplicationId.HasValue &&
+                    _courseApplications.CurrentRow?.Cells["Basis"].Value as string == "Внебюджет";
                 if (!_loadingCourseApplications)
                     LoadExamScores();
             };
@@ -51,6 +54,11 @@ namespace baza_uchet
             {
                 if (SelectedCourseApplicationId is int applicationId)
                     OpenCourseApplication(applicationId);
+            };
+            _printCourseContract.Click += (_, _) =>
+            {
+                if (_studentId is int studentId && SelectedCourseApplicationId is int applicationId)
+                    formReportPreview.OpenContract(this, studentId, applicationId);
             };
             GridStyle.ApplyCardGrid(_examScores);
             _examScores.Dock = DockStyle.Fill;
@@ -87,7 +95,7 @@ namespace baza_uchet
                 Panel1MinSize = 105,
                 Panel2MinSize = 110
             };
-            AddRecordTable(panels.Panel1, _courseApplications, add, _editCourseApplication);
+            AddRecordTable(panels.Panel1, _courseApplications, add, _editCourseApplication, _printCourseContract);
             panels.Panel2.Controls.Add(_examPanel);
             tabPage4.Padding = new Padding(10);
             tabPage4.Controls.Add(panels);

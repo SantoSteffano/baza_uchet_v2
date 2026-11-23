@@ -95,6 +95,7 @@ namespace baza_uchet
                     "The application list does not reflect the saved checkbox.");
                 report.Add("Contract amount and explicit concluded status round-trip through the forms and application list.");
                 Capture(card, output, "applications.png");
+                ReportVerification.Run(connection, studentId.Value, applicationId, output, report);
                 using (var country = new SqlCommand(@"
                     INSERT INTO dbo.[Гражданство] ([Название])
                     OUTPUT INSERTED.ID VALUES (N'Гражданство для проверки поиска');", connection))
