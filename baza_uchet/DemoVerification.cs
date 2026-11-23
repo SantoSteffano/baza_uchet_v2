@@ -57,19 +57,54 @@ namespace baza_uchet
                         SELECT TOP (1) N'Профиль прежней версии', ID FROM dbo.[Программы обучения] ORDER BY ID;
                     SELECT COUNT(*) FROM dbo.[Программы обучения];", connection))
                     directionsBeforeUpgrade = (int)legacyProfiles.ExecuteScalar()!;
-                Check(DemoDatabase.PrepareFromCommandLine() == 0, "Upgrading the schema with a legacy profile failed.");
+                using (var legacyColumn = new SqlCommand("ALTER TABLE dbo.[Студенты] ADD [ПрофильId] int NULL;", connection))
+                    legacyColumn.ExecuteNonQuery();
+                int legacyProfileId;
+                using (var legacyReferences = new SqlCommand(@"
+                    ALTER TABLE dbo.[Студенты] ADD CONSTRAINT [FK_Студент_Профиль]]архив]
+                        FOREIGN KEY ([ПрофильId]) REFERENCES dbo.[Профили](ID);
+                    UPDATE dbo.[Студенты] SET [ПрофильId] = (SELECT TOP (1) ID FROM dbo.[Профили] ORDER BY ID)
+                        WHERE ID = @student;
+                    CREATE TABLE dbo.[СвязиПрофиляДляПроверки]
+                    (
+                        ID int PRIMARY KEY,
+                        [ПрофильId] int NOT NULL,
+                        [Данные] nvarchar(100) NOT NULL,
+                        CONSTRAINT [FK_Связь с профилем] FOREIGN KEY ([ПрофильId]) REFERENCES dbo.[Профили](ID)
+                    );
+                    INSERT INTO dbo.[СвязиПрофиляДляПроверки] (ID, [ПрофильId], [Данные])
+                        SELECT TOP (1) 1, ID, N'Сохранить связанные данные' FROM dbo.[Профили] ORDER BY ID;
+                    SELECT TOP (1) ID FROM dbo.[Профили] ORDER BY ID;", connection))
+                {
+                    legacyReferences.Parameters.AddWithValue("@student", studentId ?? throw new InvalidOperationException("The saved card has no ID."));
+                    legacyProfileId = (int)legacyReferences.ExecuteScalar()!;
+                }
+                Check(DemoDatabase.PrepareFromCommandLine() == 0,
+                    "Upgrading a legacy profile with incoming foreign keys failed. " +
+                    File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "demo-setup.log")));
+                Check(DemoDatabase.PrepareFromCommandLine() == 0, "Repeated profile removal must be safe.");
                 using (var upgraded = new SqlCommand(@"
                     SELECT CASE WHEN OBJECT_ID(N'dbo.Профили', N'U') IS NULL THEN 1 ELSE 0 END,
                         (SELECT COUNT(*) FROM dbo.[Программы обучения]),
-                        (SELECT COUNT(*) FROM dbo.[Студенты] WHERE ID = @student);", connection))
+                        (SELECT COUNT(*) FROM dbo.[Студенты] WHERE ID = @student AND [ПрофильId] = @profile),
+                        (SELECT COUNT(*) FROM dbo.[СвязиПрофиляДляПроверки]
+                            WHERE ID = 1 AND [ПрофильId] = @profile AND [Данные] = N'Сохранить связанные данные'),
+                        (SELECT COUNT(*) FROM sys.foreign_keys WHERE parent_object_id = OBJECT_ID(N'dbo.Студенты')
+                            AND referenced_object_id = OBJECT_ID(N'dbo.Гражданство'));", connection))
                 {
                     upgraded.Parameters.AddWithValue("@student", studentId ?? throw new InvalidOperationException("The saved card has no ID."));
+                    upgraded.Parameters.AddWithValue("@profile", legacyProfileId);
                     using var reader = upgraded.ExecuteReader();
                     Check(reader.Read() && reader.GetInt32(0) == 1 && reader.GetInt32(1) == directionsBeforeUpgrade &&
-                        reader.GetInt32(2) == 1, "Removing the old dictionary must preserve directions and applicant cards.");
+                        reader.GetInt32(2) == 1 && reader.GetInt32(3) == 1 && reader.GetInt32(4) == 1,
+                        "Removing the old dictionary must preserve referencing rows, stored values and unrelated foreign keys.");
                 }
+                using (var cleanup = new SqlCommand(@"
+                    DROP TABLE dbo.[СвязиПрофиляДляПроверки];
+                    ALTER TABLE dbo.[Студенты] DROP COLUMN [ПрофильId];", connection))
+                    cleanup.ExecuteNonQuery();
                 File.Delete(Path.Combine(AppContext.BaseDirectory, "demo-setup.log"));
-                report.Add("Fresh schema excludes profiles; upgrading a populated legacy dictionary removes it and preserves directions and applicant cards.");
+                report.Add("Profile removal verified with two incoming foreign keys, escaped constraint names and repeated execution; referencing rows, stored IDs, directions and unrelated foreign keys are preserved.");
 
                 Field<TabControl>(card, "tabControl1").SelectedTab = Field<TabPage>(card, "tabPage5");
                 Capture(card, output, "education.png");

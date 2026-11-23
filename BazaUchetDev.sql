@@ -580,7 +580,33 @@ BEGIN TRY
         CREATE INDEX [IX_ДокументыАбитуриента_Студент] ON dbo.[ДокументыАбитуриента] ([СтудентId]);
 
     -- В приёме на подготовительное отделение отдельный справочник профилей не используется.
-    DROP TABLE IF EXISTS dbo.[Профили];
+    -- В старых базах на него могут ссылаться поля других таблиц.
+    -- Снимаются только эти связи; таблицы, строки и прежние значения полей сохраняются.
+    IF OBJECT_ID(N'dbo.Профили', N'U') IS NOT NULL
+    BEGIN
+        DECLARE @ProfileReferenceSchema sysname, @ProfileReferenceTable sysname,
+            @ProfileReferenceConstraint sysname, @DropProfileReference nvarchar(max);
+        DECLARE ProfileReferences CURSOR LOCAL STATIC READ_ONLY FOR
+            SELECT OBJECT_SCHEMA_NAME(f.parent_object_id), OBJECT_NAME(f.parent_object_id), f.[name]
+            FROM sys.foreign_keys f
+            WHERE f.referenced_object_id = OBJECT_ID(N'dbo.Профили', N'U');
+
+        OPEN ProfileReferences;
+        FETCH NEXT FROM ProfileReferences
+            INTO @ProfileReferenceSchema, @ProfileReferenceTable, @ProfileReferenceConstraint;
+        WHILE @@FETCH_STATUS = 0
+        BEGIN
+            SET @DropProfileReference = N'ALTER TABLE ' + QUOTENAME(@ProfileReferenceSchema) + N'.' +
+                QUOTENAME(@ProfileReferenceTable) + N' DROP CONSTRAINT ' + QUOTENAME(@ProfileReferenceConstraint) + N';';
+            EXEC sys.sp_executesql @DropProfileReference;
+            FETCH NEXT FROM ProfileReferences
+                INTO @ProfileReferenceSchema, @ProfileReferenceTable, @ProfileReferenceConstraint;
+        END;
+        CLOSE ProfileReferences;
+        DEALLOCATE ProfileReferences;
+
+        DROP TABLE dbo.[Профили];
+    END;
 
     COMMIT TRANSACTION;
 END TRY
