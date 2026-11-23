@@ -162,8 +162,27 @@ namespace baza_uchet
                         using var owner = new Form();
                         foreach (var pair in new[] { (submittedDocument, "Подавшиеся.pdf"), (ratingDocument, "Рейтинг студентов.pdf"),
                             (selfDocument, "Договор.pdf") })
-                            pair.Item1.Print(owner, Path.Combine(output, pair.Item2));
-                        log.Add("Sent all three report samples to Microsoft Print to PDF.");
+                        {
+                            string path = Path.Combine(output, pair.Item2);
+                            pair.Item1.Print(owner, path);
+                            bool ready = false;
+                            for (int attempt = 0; attempt < 100 && !ready; attempt++)
+                            {
+                                try
+                                {
+                                    if (File.Exists(path))
+                                    {
+                                        using var stream = File.OpenRead(path);
+                                        var header = new byte[5];
+                                        ready = stream.Read(header) == 5 && System.Text.Encoding.ASCII.GetString(header) == "%PDF-";
+                                    }
+                                }
+                                catch (IOException) { }
+                                if (!ready) Thread.Sleep(50);
+                            }
+                            Check(ready, "The Windows PDF printer did not create the report file.");
+                        }
+                        log.Add("All three PDF report samples were created and their file headers verified.");
                     }
                     else log.Add("PDF printer is not installed on the Windows runner; page rendering verified independently.");
                 }

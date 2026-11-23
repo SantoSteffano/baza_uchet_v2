@@ -176,7 +176,15 @@ namespace baza_uchet
 
         public bool Print(IWin32Window owner, string? pdfPath = null)
         {
-            using var document = new PrintDocument { DocumentName = _content.Title, OriginAtMargins = false };
+            // The Windows PDF driver can misencode Cyrillic print-job metadata.
+            // The document itself and the saved filename keep their Russian titles.
+            string jobName = _content.Title switch
+            {
+                "Подавшиеся" => "VShTE - Applications",
+                "Рейтинг студентов" => "VShTE - Ranking",
+                _ => "VShTE - Preparatory course contract"
+            };
+            using var document = new PrintDocument { DocumentName = jobName, OriginAtMargins = false };
             document.PrinterSettings.MinimumPage = 1;
             document.PrinterSettings.MaximumPage = PageCount;
             document.PrinterSettings.FromPage = 1;
