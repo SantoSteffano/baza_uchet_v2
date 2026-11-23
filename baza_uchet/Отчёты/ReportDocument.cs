@@ -1,4 +1,3 @@
-using System.Drawing.Drawing2D;
 using System.Drawing.Printing;
 using System.Drawing.Text;
 
@@ -219,7 +218,9 @@ namespace baza_uchet
             return true;
         }
 
+#if DEMO_VERIFICATION
         internal string PageText(int page) => string.Join("\n", _pages[page].Select(paint => paint.Text));
+#endif
 
         private static List<string> Wrap(Graphics graphics, Font font, string text, float width)
         {

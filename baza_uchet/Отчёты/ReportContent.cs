@@ -18,10 +18,10 @@ namespace baza_uchet
             if (kind == ApplicantReportKind.Submitted)
             {
                 sections.Add(new("Список поданных заявлений", summary,
-                    new ReportColumn[] { new("№", 3), new("№ дела", 7), new("ФИО", 16),
-                        new("Дата рождения", 7), new("Телефон", 10), new("Гражданство", 10),
-                        new("Заявление / дата", 13), new("Направление / год", 12), new("Основание", 7),
-                        new("Статус", 9), new("Договор заключён", 6) },
+                    new ReportColumn[] { new("№", 28), new("№ дела", 78), new("ФИО", 145),
+                        new("Дата рождения", 74), new("Телефон", 100), new("Гражданство", 95),
+                        new("Заявление / дата", 120), new("Направление / год", 110), new("Основание", 88),
+                        new("Статус", 102), new("Договор заключён", 80) },
                     rows.Select((row, index) => new[] { (index + 1).ToString(), row.CaseNumber, row.Name,
                         row.BirthDate.ToString("dd.MM.yyyy"), row.Phone, row.Citizenship,
                         row.Number + "\n" + row.Date.ToString("dd.MM.yyyy"), row.Direction + "\n" + row.Year,
@@ -33,13 +33,13 @@ namespace baza_uchet
                 {
                     var first = group.First().Applicant;
                     var exams = first.Exams;
-                    bool separateColumns = exams.Count is > 0 and <= 6;
-                    var columns = new List<ReportColumn> { new("Место", 5), new("№ дела", 9),
-                        new("ФИО", 20), new("№ заявления", 15) };
-                    if (separateColumns) columns.AddRange(exams.Select(exam => new ReportColumn(exam.Name, 8)));
-                    else columns.Add(new("Вступительные испытания", 22));
-                    columns.AddRange(new ReportColumn[] { new("Сумма баллов", 8), new("Основание", 9),
-                        new("Статус", 11), new("Договор заключён", 8) });
+                    bool separateColumns = exams.Count is > 0 and <= 4;
+                    var columns = new List<ReportColumn> { new("Место", 48), new("№ дела", 82),
+                        new("ФИО", 185), new("№ заявления", 135) };
+                    if (separateColumns) columns.AddRange(exams.Select(exam => new ReportColumn(exam.Name, 100)));
+                    else columns.Add(new("Вступительные испытания", 220));
+                    columns.AddRange(new ReportColumn[] { new("Сумма баллов", 70), new("Основание", 90),
+                        new("Статус", 110), new("Договор заключён", 85) });
                     var values = new List<string[]>();
                     foreach (var item in group)
                     {
@@ -59,9 +59,12 @@ namespace baza_uchet
                         columns.ToArray(), values, true));
                 }
             }
-            if (sections.Count == 0)
+            if (rows.Count == 0)
+            {
+                sections.Clear();
                 sections.Add(new("Результат отбора", "", Array.Empty<ReportColumn>(),
                     new() { new[] { "По выбранным условиям заявления не найдены." } }));
+            }
             return new(kind == ApplicantReportKind.Submitted ? "Подавшиеся" : "Рейтинг студентов",
                 "Подготовительное отделение ВШТЭ\n" + filters, true, sections,
                 "ВШТЭ · Подготовительное отделение", DateTime.Now);
