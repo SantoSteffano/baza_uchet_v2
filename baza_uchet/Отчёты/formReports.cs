@@ -10,7 +10,11 @@ namespace baza_uchet
         private readonly ComboBox _direction = Combo();
         private readonly ComboBox _status = Combo();
         private readonly DataGridView _grid = new();
-        private readonly Label _summary = new() { AutoSize = true, Padding = new Padding(0, 8, 0, 8) };
+        private readonly Label _summary = new()
+        {
+            Dock = DockStyle.Fill, AutoEllipsis = true, TextAlign = ContentAlignment.MiddleLeft,
+            Padding = new Padding(0, 8, 0, 8), Margin = Padding.Empty
+        };
         private readonly Button _preview = new() { Text = "Предпросмотр и печать", AutoSize = true, Enabled = false };
         private List<ReportDirection> _directions = new();
         private ReportContent? _content;
@@ -50,15 +54,10 @@ namespace baza_uchet
             };
             var filterActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 6, 0, 0) };
             filterActions.Controls.AddRange(new Control[] { build, reset });
-            var header = new Panel { Dock = DockStyle.Top, AutoSize = true };
-            header.Controls.Add(_summary);
-            _summary.Dock = DockStyle.Top;
-            header.Controls.Add(filterActions);
-            header.Controls.Add(filters);
             GridStyle.ApplyCardGrid(_grid);
-            _grid.AutoGenerateColumns = true;
             _grid.Dock = DockStyle.Fill;
-            _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.DisplayedCells;
+            _grid.Margin = Padding.Empty;
+            _grid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.None;
             _grid.AutoSizeRowsMode = DataGridViewAutoSizeRowsMode.AllCells;
             _grid.DefaultCellStyle.WrapMode = DataGridViewTriState.True;
             _grid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.AutoSize;
@@ -76,9 +75,22 @@ namespace baza_uchet
             var close = new Button { Text = "Назад", AutoSize = true, DialogResult = DialogResult.Cancel };
             var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, AutoSize = true, Padding = new Padding(0, 8, 0, 0) };
             actions.Controls.AddRange(new Control[] { _preview, close });
-            Controls.Add(_grid);
-            Controls.Add(header);
-            Controls.Add(actions);
+            var layout = new TableLayoutPanel
+            {
+                Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 5, Margin = Padding.Empty
+            };
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, _summary.Font.Height * 2 + 16));
+            layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.Controls.Add(filters, 0, 0);
+            layout.Controls.Add(filterActions, 0, 1);
+            layout.Controls.Add(_summary, 0, 2);
+            layout.Controls.Add(_grid, 0, 3);
+            layout.Controls.Add(actions, 0, 4);
+            Controls.Add(layout);
             CancelButton = close;
             AcceptButton = build;
             _year.SelectedIndexChanged += (_, _) => { UpdateDirections(); InvalidateReport(); };
@@ -140,12 +152,7 @@ namespace baza_uchet
                 var kind = (ApplicantReportKind)_kind.SelectedIndex;
                 string filters = $"Набор: {_year.SelectedItem}. Направление: {_direction.SelectedItem}. Статус: {_status.SelectedItem}.";
                 _content = ApplicantReports.Build(kind, rows, filters);
-                _grid.DataSource = ApplicantReports.Grid(kind, rows);
-                foreach (DataGridViewColumn column in _grid.Columns)
-                {
-                    column.SortMode = DataGridViewColumnSortMode.NotSortable;
-                    column.MinimumWidth = column.Name is "ФИО" or "Вступительные испытания" ? 200 : 85;
-                }
+                BindRows(ApplicantReports.Grid(kind, rows));
                 _summary.Text = $"Абитуриентов — {rows.Select(row => row.StudentId).Distinct().Count()}. Заявлений — {rows.Count}. " +
                     (rows.Count == 0 ? "По выбранным условиям заявлений нет." : kind == ApplicantReportKind.Submitted
                         ? "Одна строка — одно заявление." : "Место считается внутри направления. Неполные баллы — без места. Одинаковая сумма — одинаковое место.");
@@ -157,6 +164,52 @@ namespace baza_uchet
                 _summary.Text = "Не удалось сформировать отчёт. Проверьте подключение к базе.";
                 MessageBox.Show(this, _summary.Text, Text, MessageBoxButtons.OK, MessageBoxIcon.Warning);
             }
+        }
+
+        private void BindRows(System.Data.DataTable table)
+        {
+            var names = table.Columns.Cast<System.Data.DataColumn>().Select(column => column.ColumnName).ToArray();
+            bool sameColumns = _grid.Columns.Cast<DataGridViewColumn>().Select(column => column.Name).SequenceEqual(names);
+            int scroll = _grid.HorizontalScrollingOffset;
+            _grid.SuspendLayout();
+            try
+            {
+                if (!sameColumns)
+                {
+                    _grid.DataSource = null;
+                    _grid.Columns.Clear();
+                    foreach (string name in names)
+                    {
+                        int width = name switch
+                        {
+                            "ФИО" or "Вступительные испытания" => 240,
+                            "Направление" => 220,
+                            "Гражданство" => 210,
+                            "№ заявления" => 190,
+                            "Готовность баллов" => 180,
+                            "Телефон" => 160,
+                            "Статус" => 145,
+                            "Договор заключён" => 140,
+                            "Дата рождения" or "Дата подачи" => 125,
+                            "Основание" or "Сумма баллов" => 120,
+                            "№ дела" => 115,
+                            "Год набора" => 100,
+                            "Место" => 75,
+                            _ => 120
+                        };
+                        _grid.Columns.Add(new DataGridViewTextBoxColumn
+                        {
+                            Name = name, HeaderText = name, DataPropertyName = name,
+                            Width = (int)Math.Round(width * _grid.DeviceDpi / 96f),
+                            MinimumWidth = (int)Math.Round(60 * _grid.DeviceDpi / 96f),
+                            SortMode = DataGridViewColumnSortMode.NotSortable
+                        });
+                    }
+                }
+                _grid.DataSource = table;
+                if (sameColumns) _grid.HorizontalScrollingOffset = scroll;
+            }
+            finally { _grid.ResumeLayout(true); }
         }
     }
 
@@ -170,6 +223,8 @@ namespace baza_uchet
         private readonly Button _previous = new() { Text = "←", Width = 40 };
         private readonly Button _next = new() { Text = "→", Width = 40 };
         private int _page;
+        private bool _rendering;
+        private bool _closed;
 
         public formReportPreview(ReportContent content)
         {
@@ -203,24 +258,56 @@ namespace baza_uchet
             Controls.Add(tools);
             CancelButton = close;
             Shown += (_, _) => ShowPage();
-            _viewport.Resize += (_, _) => { if (Visible) ShowPage(); };
-            FormClosed += (_, _) => _picture.Image?.Dispose();
+            _viewport.Resize += (_, _) =>
+            {
+                if (!Visible || _rendering || _closed) return;
+                if (_zoom.SelectedIndex == 0) ShowPage();
+                else PositionPage();
+            };
+            FormClosed += (_, _) =>
+            {
+                _closed = true;
+                var image = _picture.Image;
+                _picture.Image = null;
+                image?.Dispose();
+            };
         }
 
         private void ShowPage()
         {
-            float scale = _zoom.SelectedIndex switch { 1 => .75f, 2 => 1, 3 => 1.25f, 4 => 1.5f,
-                _ => Math.Max(.1f, Math.Min((_viewport.ClientSize.Width - 32f) / _document.PageSize.Width,
-                    (_viewport.ClientSize.Height - 32f) / _document.PageSize.Height)) };
-            var image = _document.RenderPage(_page, scale);
-            var previous = _picture.Image;
-            _picture.Image = image;
-            _picture.Size = image.Size;
-            _picture.Location = new Point(Math.Max(16, (_viewport.ClientSize.Width - image.Width) / 2), 16);
-            previous?.Dispose();
-            _pageLabel.Text = $"Страница {_page + 1} из {_document.PageCount}";
-            _previous.Enabled = _page > 0;
-            _next.Enabled = _page + 1 < _document.PageCount;
+            if (_rendering || _closed || IsDisposed || Disposing) return;
+            _rendering = true;
+            try
+            {
+                float scale = _zoom.SelectedIndex switch { 1 => .75f, 2 => 1, 3 => 1.25f, 4 => 1.5f,
+                    _ => Math.Max(.1f, Math.Min((_viewport.Width - 32f) / _document.PageSize.Width,
+                        (_viewport.Height - 32f) / _document.PageSize.Height)) };
+                var image = _document.RenderPage(_page, scale);
+                var previous = _picture.Image;
+                _viewport.SuspendLayout();
+                try
+                {
+                    _viewport.AutoScrollPosition = Point.Empty;
+                    _picture.Image = image;
+                    _picture.Size = image.Size;
+                    _viewport.AutoScrollMinSize = new Size(image.Width + 32, image.Height + 32);
+                }
+                finally { _viewport.ResumeLayout(true); }
+                PositionPage();
+                previous?.Dispose();
+                _pageLabel.Text = $"Страница {_page + 1} из {_document.PageCount}";
+                _previous.Enabled = _page > 0;
+                _next.Enabled = _page + 1 < _document.PageCount;
+            }
+            finally { _rendering = false; }
+        }
+
+        private void PositionPage()
+        {
+            if (_picture.Image == null || _closed) return;
+            Point scroll = _viewport.AutoScrollPosition;
+            _picture.Location = new Point(Math.Max(16, (_viewport.ClientSize.Width - _picture.Width) / 2) + scroll.X,
+                16 + scroll.Y);
         }
 
         private void PrintReport(string? path)

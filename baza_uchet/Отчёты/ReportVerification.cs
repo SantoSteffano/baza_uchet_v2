@@ -117,9 +117,36 @@ namespace baza_uchet
                     reports.Show();
                     Application.DoEvents();
                     var kind = (ComboBox)typeof(formReports).GetField("_kind", BindingFlags.NonPublic | BindingFlags.Instance)!.GetValue(reports)!;
+                    var grid = Field<DataGridView>(reports, "_grid");
+                    void RebuildAndCheck()
+                    {
+                        Rectangle bounds = grid.Bounds;
+                        int[] widths = grid.Columns.Cast<DataGridViewColumn>().Select(column => column.Width).ToArray();
+                        int scroll = grid.HorizontalScrollingOffset;
+                        for (int attempt = 0; attempt < 4; attempt++)
+                        {
+                            reports.BuildReport();
+                            Application.DoEvents();
+                            Check(grid.Bounds == bounds, "Rebuilding a report changed the table bounds.");
+                            Check(grid.Columns.Cast<DataGridViewColumn>().Select(column => column.Width).SequenceEqual(widths),
+                                "Rebuilding a report changed the column widths.");
+                            Check(grid.HorizontalScrollingOffset == scroll, "Rebuilding a report reset horizontal scrolling.");
+                        }
+                    }
+                    RebuildAndCheck();
+                    grid.Columns["ФИО"].Width += 45;
+                    grid.HorizontalScrollingOffset = 140;
+                    RebuildAndCheck();
                     kind.SelectedIndex = 1;
                     reports.BuildReport();
                     Application.DoEvents();
+                    RebuildAndCheck();
+                    reports.WindowState = FormWindowState.Maximized;
+                    Application.DoEvents();
+                    RebuildAndCheck();
+                    reports.WindowState = FormWindowState.Normal;
+                    Application.DoEvents();
+                    RebuildAndCheck();
                     using var image = new Bitmap(reports.Width, reports.Height);
                     reports.DrawToBitmap(image, new Rectangle(Point.Empty, image.Size));
                     image.Save(Path.Combine(output, "reports-window.png"), ImageFormat.Png);
@@ -127,6 +154,61 @@ namespace baza_uchet
                 }
                 var self = ApplicantReports.Contract(existingStudent, existingApplication);
                 var selfDocument = Capture(self, "report-contract.png");
+                var uiErrors = new List<Exception>();
+                System.Threading.ThreadExceptionEventHandler onUiError = (_, args) => uiErrors.Add(args.Exception);
+                Application.ThreadException += onUiError;
+                try
+                {
+                    foreach (var content in new[] { ApplicantReports.Build(ApplicantReportKind.Submitted, longRows, "Проверка масштаба"), self })
+                    {
+                        using var preview = new formReportPreview(content);
+                        preview.Show();
+                        Application.DoEvents();
+                        var zoom = Field<ComboBox>(preview, "_zoom");
+                        var picture = Field<PictureBox>(preview, "_picture");
+                        var viewport = Field<Panel>(preview, "_viewport");
+                        var document = Field<ReportDocument>(preview, "_document");
+                        foreach (int index in new[] { 4, 0, 1, 4, 2, 3, 0, 4 })
+                        {
+                            zoom.SelectedIndex = index;
+                            Application.DoEvents();
+                            Check(picture.Image is Bitmap, "Changing zoom lost the report image.");
+                            ((Bitmap)picture.Image!).GetPixel(0, 0);
+                            if (index == 4)
+                            {
+                                Size expected = new((int)Math.Ceiling(document.PageSize.Width * 1.5f),
+                                    (int)Math.Ceiling(document.PageSize.Height * 1.5f));
+                                Check(picture.Image!.Size == expected, "The 150 percent preview has the wrong image size.");
+                                foreach (var size in new[] { new Size(820, 540), new Size(1050, 700) })
+                                {
+                                    viewport.AutoScrollPosition = new Point(120, 80);
+                                    preview.ClientSize = size;
+                                    Application.DoEvents();
+                                    Check(picture.Image!.Size == expected, "Resizing a zoomed preview changed its scale.");
+                                    ((Bitmap)picture.Image).GetPixel(0, 0);
+                                }
+                            }
+                        }
+                        if (document.PageCount > 1)
+                        {
+                            Field<Button>(preview, "_next").PerformClick();
+                            Application.DoEvents();
+                            Check(Field<int>(preview, "_page") == 1, "Next page failed at 150 percent zoom.");
+                            ((Bitmap)picture.Image!).GetPixel(0, 0);
+                            Field<Button>(preview, "_previous").PerformClick();
+                            Application.DoEvents();
+                        }
+                        using var screenshot = new Bitmap(preview.Width, preview.Height);
+                        preview.DrawToBitmap(screenshot, new Rectangle(Point.Empty, screenshot.Size));
+                        screenshot.Save(Path.Combine(output, content.Landscape ? "report-preview-150-landscape.png" :
+                            "report-preview-150-portrait.png"), ImageFormat.Png);
+                        preview.Close();
+                        Application.DoEvents();
+                    }
+                    Check(uiErrors.Count == 0, "Preview raised a UI exception: " + string.Join("; ", uiErrors.Select(error => error.ToString())));
+                }
+                finally { Application.ThreadException -= onUiError; }
+                log.Add("Report UI verified: repeated formation retains bounds, column widths and scroll position; zoom changes through 150 percent, window resizing, scrolling and page navigation retain valid images.");
                 Check(string.Join(" ", self.Sections.SelectMany(s => s.Rows).SelectMany(row => row)).Replace('\u00a0', ' ').Contains("12 345,67"),
                     "Contract must show the stored tuition amount with kopecks.");
                 Check(!string.Join(" ", self.Sections.SelectMany(s => s.Rows).SelectMany(row => row)).Contains("высшего образования"),
@@ -204,6 +286,10 @@ namespace baza_uchet
                         DELETE FROM dbo.[Программы обучения] WHERE ID = @id", ("@id", direction));
             }
         }
+
+        private static T Field<T>(object instance, string name) =>
+            (T)(instance.GetType().GetField(name, BindingFlags.NonPublic | BindingFlags.Instance)?.GetValue(instance)
+                ?? throw new InvalidOperationException("Missing verification field: " + name));
     }
 }
 #endif
