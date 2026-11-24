@@ -30,4 +30,8 @@
     <EmbeddedResource Include="../database/KladrSeed.sql.zip" LogicalName="KladrSeed.sql.zip" />
   </ItemGroup>
 
+  <ItemGroup Condition="'$(DemoPackage)' == 'true' and '$(DemoVerification)' == 'true'">
+    <EmbeddedResource Include="../database/DemoApplicants.sql" LogicalName="DemoApplicants.sql" />
+  </ItemGroup>
+
 </Project>

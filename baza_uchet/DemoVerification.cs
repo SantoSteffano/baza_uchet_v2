@@ -158,6 +158,7 @@ namespace baza_uchet
                     "The application list does not reflect the saved checkbox.");
                 report.Add("Contract amount and explicit concluded status round-trip through the forms and application list.");
                 Capture(card, output, "applications.png");
+                VerifyDemoApplicants(connection, studentId.Value, report);
                 ReportVerification.Run(connection, studentId.Value, applicationId, output, report);
                 VerifyApplicationDeletion(card, connection, studentId.Value, applicationId, output, report);
                 using (var country = new SqlCommand(@"
@@ -289,6 +290,80 @@ namespace baza_uchet
                     command.Parameters.AddWithValue("@searchCountry", (object?)searchCitizenshipId ?? DBNull.Value);
                     command.ExecuteNonQuery();
                 }
+            }
+        }
+
+        private static void VerifyDemoApplicants(SqlConnection connection, int templateId, List<string> report)
+        {
+            using var resource = typeof(DemoVerification).Assembly.GetManifestResourceStream("DemoApplicants.sql")
+                ?? throw new InvalidOperationException("Missing demonstration applicant script.");
+            using var reader = new StreamReader(resource);
+            string marker = "DEMO4-VERIFY-" + Guid.NewGuid().ToString("N") + "-";
+            string script = reader.ReadToEnd().Replace("BazaUchetDev", DbConfig.DemoDatabase, StringComparison.Ordinal)
+                .Replace("N'ВШТЭ-1'", "N'ВШТЭ-" + templateId + "'", StringComparison.Ordinal)
+                .Replace("DEMO4-20261124-", marker, StringComparison.Ordinal);
+            string notesPrefix = "Учебная запись " + marker;
+            object? Scalar(string sql, int? person = null)
+            {
+                using var command = new SqlCommand(sql, connection);
+                command.Parameters.AddWithValue("@template", templateId);
+                command.Parameters.AddWithValue("@notes", notesPrefix + "%");
+                command.Parameters.Add("@person", System.Data.SqlDbType.Int).Value = (object?)person ?? DBNull.Value;
+                return command.ExecuteScalar();
+            }
+            void Run(string text)
+            {
+                foreach (string batch in System.Text.RegularExpressions.Regex.Split(text, @"(?im)^\s*GO\s*$"))
+                    if (!string.IsNullOrWhiteSpace(batch))
+                    {
+                        using var command = new SqlCommand(batch, connection) { CommandTimeout = 60 };
+                        command.ExecuteNonQuery();
+                    }
+            }
+            string snapshotSql = "SELECT * FROM dbo.[Студенты] WHERE ID = @template FOR JSON PATH, WITHOUT_ARRAY_WRAPPER;";
+            string before = Convert.ToString(Scalar(snapshotSql))!;
+            try
+            {
+                bool rejected = false;
+                try { Run(script.Replace("N'ВШТЭ-" + templateId + "'", "N'НЕСУЩЕСТВУЮЩЕЕ-ДЕЛО'", StringComparison.Ordinal)); }
+                catch (SqlException error) when (error.Number == 50400) { rejected = true; }
+                Check(rejected && Convert.ToInt32(Scalar("SELECT COUNT(*) FROM dbo.[Студенты] WHERE [Заметки] LIKE @notes;")) == 0,
+                    "The demo script must reject an absent template without inserting records.");
+                Run(script);
+                var first = ReportData.LoadApplications(new()).Where(row =>
+                    Convert.ToInt32(Scalar("SELECT COUNT(*) FROM dbo.[Студенты] WHERE ID = @person AND [Заметки] LIKE @notes;", row.StudentId)) == 1).ToList();
+                Check(first.Count == 4 && first.Select(row => row.StudentId).Distinct().Count() == 4 &&
+                    first.Select(row => row.Number).Distinct().Count() == 4, "The demo script must create four people with one unique application each.");
+                Check(first.All(row => row.CaseNumber == "ВШТЭ-" + row.StudentId && row.Status == "Новая"),
+                    "Demo applicants must use normal case numbers and application statuses.");
+                string registrySql = "SELECT * FROM dbo.[НумерацияЗаявлений] ORDER BY [Год], [Аббревиатура] FOR JSON PATH;";
+                string counters = Convert.ToString(Scalar(registrySql))!;
+                Run(script);
+                Check(Convert.ToInt32(Scalar("SELECT COUNT(*) FROM dbo.[Студенты] WHERE [Заметки] LIKE @notes;")) == 4 &&
+                    Convert.ToInt32(Scalar(@"SELECT COUNT(*) FROM dbo.[ЗаявкиНаКурсы] з JOIN dbo.[Студенты] с
+                        ON с.ID = з.[СтудентId] WHERE с.[Заметки] LIKE @notes;")) == 4 &&
+                    Convert.ToString(Scalar(registrySql)) == counters, "Repeated seed execution must not duplicate people, applications or reserved numbers.");
+                using (var transaction = connection.BeginTransaction())
+                {
+                    string next = (string)typeof(formCourseApplication).GetMethod("ReserveApplicationNumber",
+                        BindingFlags.NonPublic | BindingFlags.Static)!.Invoke(null, new object[] { connection, transaction, first[0].DirectionId })!;
+                    Check(!first.Any(row => row.Number == next) && next.StartsWith("ВШТЭ-"),
+                        "The next application number generated by the programme must remain available.");
+                    transaction.Rollback();
+                }
+                Check(Convert.ToString(Scalar(snapshotSql)) == before, "The source applicant must remain unchanged.");
+                report.Add("Four-person seed script verified on SQL Server: template lookup, four unique cases and applications, repeat protection, numbering compatibility and source preservation.");
+            }
+            finally
+            {
+                using var cleanup = new SqlCommand(@"
+                    DELETE д FROM dbo.[ДоговорыНаКурсы] д JOIN dbo.[Студенты] с ON с.ID = д.[СтудентId] WHERE с.[Заметки] LIKE @notes;
+                    DELETE б FROM dbo.[БаллыИспытаний] б JOIN dbo.[ЗаявкиНаКурсы] з ON з.ID = б.[ЗаявкаId]
+                        JOIN dbo.[Студенты] с ON с.ID = з.[СтудентId] WHERE с.[Заметки] LIKE @notes;
+                    DELETE з FROM dbo.[ЗаявкиНаКурсы] з JOIN dbo.[Студенты] с ON с.ID = з.[СтудентId] WHERE с.[Заметки] LIKE @notes;
+                    DELETE FROM dbo.[Студенты] WHERE [Заметки] LIKE @notes;", connection);
+                cleanup.Parameters.AddWithValue("@notes", notesPrefix + "%");
+                cleanup.ExecuteNonQuery();
             }
         }
 

@@ -8,6 +8,7 @@ on:
       - 'baza_uchet/**'
       - BazaUchetDev.sql
       - database/KladrSeed.sql.zip
+      - database/DemoApplicants.sql
       - 'deployment/**'
       - .github/workflows/windows-demo.yml
 
