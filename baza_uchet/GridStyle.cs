@@ -89,13 +89,14 @@ namespace baza_uchet
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 label.AutoSize = true;
                 label.MaximumSize = new Size(Math.Max(1, labelWidth - 6), 0);
-                label.Anchor = AnchorStyles.Left;
-                label.Margin = new Padding(0, 4, 6, 4);
-                // Single-line editors keep their preferred height inside an autosized row.
+                label.Anchor = AnchorStyles.Top | AnchorStyles.Left;
+                label.Margin = new Padding(0, 8, 6, 5);
+                // ComboBox can report a zero preferred height before its native handle exists.
+                // Reserve its actual edit height so it cannot protrude into the next row.
                 field.Dock = DockStyle.None;
-                field.Anchor = AnchorStyles.Left | AnchorStyles.Right;
-                field.Height = field.GetPreferredSize(Size.Empty).Height;
-                field.Margin = new Padding(0, 4, 0, 4);
+                field.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
+                field.MinimumSize = new Size(field.MinimumSize.Width, Math.Max(field.Height, field.Font.Height + 8));
+                field.Margin = new Padding(0, 5, 0, 5);
                 field.ForeColor = SystemColors.WindowText;
                 if (field is DateTimePicker date)
                 {

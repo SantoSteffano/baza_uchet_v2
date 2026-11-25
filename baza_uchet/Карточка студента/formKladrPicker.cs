@@ -133,6 +133,7 @@ namespace baza_uchet
                     // The city itself is also a region. Never substitute a suburb's streets.
                     city = table.NewRow();
                     city["ID"] = 0;
+                    city["Название"] = "г. " + federalCity;
                     table.Rows.InsertAt(city, 0);
                 }
                 city["Название"] = "г. " + federalCity;
