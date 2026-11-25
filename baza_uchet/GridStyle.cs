@@ -72,7 +72,7 @@ namespace baza_uchet
             var layout = new TableLayoutPanel
             {
                 ColumnCount = 2, RowCount = 0, Dock = DockStyle.Top, AutoSize = true,
-                AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty, Padding = Padding.Empty
+                AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty, Padding = new Padding(0, 0, 0, 4)
             };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, labelWidth));
             layout.ColumnStyles.Add(fieldWidth > 0
@@ -95,7 +95,20 @@ namespace baza_uchet
                 // Reserve its actual edit height so it cannot protrude into the next row.
                 field.Dock = DockStyle.None;
                 field.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
-                field.MinimumSize = new Size(field.MinimumSize.Width, Math.Max(field.Height, field.Font.Height + 8));
+                void UpdateEditorHeight(object? sender, EventArgs args)
+                {
+                    int preferred = field switch
+                    {
+                        ComboBox combo => combo.PreferredHeight,
+                        DateTimePicker picker => picker.PreferredHeight,
+                        TextBoxBase text when !text.Multiline => text.PreferredHeight,
+                        _ => field.GetPreferredSize(Size.Empty).Height
+                    };
+                    field.MinimumSize = new Size(field.MinimumSize.Width, Math.Max(preferred, field.Font.Height + 8));
+                }
+                UpdateEditorHeight(null, EventArgs.Empty);
+                field.HandleCreated += UpdateEditorHeight;
+                field.FontChanged += UpdateEditorHeight;
                 field.Margin = new Padding(0, 5, 0, 5);
                 field.ForeColor = SystemColors.WindowText;
                 if (field is DateTimePicker date)

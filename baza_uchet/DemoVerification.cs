@@ -560,7 +560,7 @@ namespace baza_uchet
                 if (parent is GroupBox)
                     Check(child.Top >= parent.DisplayRectangle.Top, "Group caption overlaps its fields: " + parent.Text);
                 if (parent is TableLayoutPanel)
-                    Check(child.Bottom <= parent.ClientSize.Height, "A field was clipped below its table: " + child.Name);
+                    Check(child.Bottom <= parent.ClientSize.Height, "A field was clipped below its table: " + child.Name + " " + child.Bounds + " parent=" + parent.ClientSize);
                 if (child is TextBox or ComboBox or DateTimePicker)
                     Check(child.Height >= child.Font.Height, "An editor was vertically clipped: " + child.Name);
                 VerifyFieldLayout(child);
