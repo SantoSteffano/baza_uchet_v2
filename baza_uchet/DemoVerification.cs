@@ -108,6 +108,9 @@ namespace baza_uchet
 
                 Field<TabControl>(card, "tabControl1").SelectedTab = Field<TabPage>(card, "tabPage5");
                 Capture(card, output, "education.png");
+                VerifyFieldLayout(Field<TabPage>(card, "tabPage5"));
+                VerifyAddresses(connection, output, report);
+                VerifyDocuments(connection, studentId!.Value, output, report);
                 int applicationId;
                 using (var application = new formCourseApplication(studentId!.Value, null))
                 {
@@ -140,6 +143,7 @@ namespace baza_uchet
                     applicationId = reader.GetInt32(0);
                     Check(reader.GetBoolean(1) && reader.GetDecimal(2) == 12345.67m, "Contract values did not round-trip.");
                 }
+                VerifyStatusUpgrade(connection, report);
                 using (var application = new formCourseApplication(studentId.Value, applicationId))
                 {
                     application.Show();
@@ -283,6 +287,9 @@ namespace baza_uchet
                         DELETE б FROM dbo.[БаллыИспытаний] б
                             JOIN dbo.[ЗаявкиНаКурсы] з ON з.ID = б.[ЗаявкаId] WHERE з.[СтудентId] = @id;
                         DELETE FROM dbo.[ЗаявкиНаКурсы] WHERE [СтудентId] = @id;
+                        DELETE FROM dbo.[ДокументыЛичности] WHERE [СтудентId] = @id;
+                        DELETE FROM dbo.[ДокументыОбОбразовании] WHERE [СтудентId] = @id;
+                        DELETE FROM dbo.[ДокументыАбитуриента] WHERE [СтудентId] = @id;
                         DELETE FROM dbo.[Студенты] WHERE ID IN (@id, @searchStudent);
                         DELETE FROM dbo.[Гражданство] WHERE ID = @searchCountry;", connection);
                     command.Parameters.AddWithValue("@id", studentId.Value);
@@ -334,8 +341,8 @@ namespace baza_uchet
                     Convert.ToInt32(Scalar("SELECT COUNT(*) FROM dbo.[Студенты] WHERE ID = @person AND [Заметки] LIKE @notes;", row.StudentId)) == 1).ToList();
                 Check(first.Count == 4 && first.Select(row => row.StudentId).Distinct().Count() == 4 &&
                     first.Select(row => row.Number).Distinct().Count() == 4, "The demo script must create four people with one unique application each.");
-                Check(first.All(row => row.CaseNumber == "ВШТЭ-" + row.StudentId && row.Status == "Новая"),
-                    "Demo applicants must use normal case numbers and application statuses.");
+                Check(first.All(row => row.CaseNumber == "ВШТЭ-" + row.StudentId),
+                    "Demo applicants must use normal case numbers.");
                 string registrySql = "SELECT * FROM dbo.[НумерацияЗаявлений] ORDER BY [Год], [Аббревиатура] FOR JSON PATH;";
                 string counters = Convert.ToString(Scalar(registrySql))!;
                 Run(script);
@@ -453,6 +460,204 @@ namespace baza_uchet
                 report.Add("Application deletion verified: physical removal of the selected application, signed contract and marks; wrong-owner protection, rollback on foreign-key failure, other application preservation, repeated deletion and empty-card refresh.");
             }
             finally { formStudentCard.DeleteStoredCourseApplication(studentId, otherApplication); }
+        }
+
+        private static void VerifyAddresses(SqlConnection connection, string output, List<string> report)
+        {
+            int Scalar(string sql, params (string Name, object Value)[] parameters)
+            {
+                using var command = new SqlCommand(sql, connection);
+                foreach (var parameter in parameters) command.Parameters.AddWithValue(parameter.Name, parameter.Value);
+                return Convert.ToInt32(command.ExecuteScalar());
+            }
+            var fixtures = new List<int>();
+            try
+            {
+                // This imported KLADR contains Leningrad and suburbs, but no central Moscow/Sevastopol nodes.
+                foreach (string city in new[] { "Москва", "Севастополь" })
+                {
+                    int region = Scalar("SELECT ID FROM dbo.[КладрРегионы] WHERE [Название] = @name", ("@name", city + " г"));
+                    int locality = Scalar(@"INSERT INTO dbo.[КладрНаселенныеПункты] ([Название], [РегионId])
+                        OUTPUT INSERTED.ID VALUES (@name, @region)", ("@name", "г. " + city), ("@region", region));
+                    fixtures.Add(locality);
+                    Scalar(@"INSERT INTO dbo.[КладрУлицы] ([Название], [НаселенныйПунктId]) VALUES (N'ул Проверочная', @id)", ("@id", locality));
+                }
+                using var picker = new formKladrPicker();
+                picker.Show();
+                Application.DoEvents();
+                var regions = Field<ComboBox>(picker, "cmbRegion");
+                var cities = Field<ComboBox>(picker, "cmbCity");
+                var streets = Field<ComboBox>(picker, "cmbStreet");
+                foreach (string city in new[] { "Санкт-Петербург", "Москва", "Севастополь" })
+                {
+                    int region = Scalar("SELECT ID FROM dbo.[КладрРегионы] WHERE [Название] = @name", ("@name", city + " г"));
+                    regions.SelectedValue = region;
+                    Application.DoEvents();
+                    Check(cities.SelectedValue is int locality && locality > 0 && cities.Text == "г. " + city,
+                        "A federal city must be selected automatically, including the historical Leningrad alias: " + city);
+                    Check(streets.Enabled && streets.Items.Count > 0 && streets.SelectedIndex == -1,
+                        "The federal city's own streets must be available before a manual locality selection.");
+                    streets.SelectedIndex = 0;
+                    Check(Scalar(@"SELECT COUNT(*) FROM dbo.[КладрУлицы] у
+                        JOIN dbo.[КладрНаселенныеПункты] н ON н.ID = у.[НаселенныйПунктId]
+                        WHERE у.ID = @street AND н.ID = @city AND н.[РегионId] = @region",
+                        ("@street", streets.SelectedValue!), ("@city", cities.SelectedValue!), ("@region", region)) == 1,
+                        "Street, city and region must remain linked.");
+                    int suburb = Scalar(@"SELECT TOP (1) ID FROM dbo.[КладрНаселенныеПункты]
+                        WHERE [РегионId] = @region AND ID <> @city ORDER BY ID", ("@region", region), ("@city", cities.SelectedValue!));
+                    cities.SelectedValue = suburb;
+                    Check(streets.SelectedIndex == -1 && cities.SelectedValue is int selected && selected == suburb,
+                        "A manually selected suburb must clear the previous street.");
+                    if (city == "Санкт-Петербург")
+                    {
+                        regions.SelectedValue = region;
+                        cities.SelectedValue = 1; // The seed's historical Leningrad record; not used by production selection.
+                        Capture(picker, output, "kladr-federal-city.png");
+                    }
+                }
+                int ordinary = Scalar("SELECT TOP (1) ID FROM dbo.[КладрРегионы] WHERE [Название] LIKE N'%обл%' ORDER BY ID");
+                regions.SelectedValue = ordinary;
+                Check(cities.SelectedIndex == -1 && !streets.Enabled && streets.SelectedIndex == -1,
+                    "An ordinary region must still require its own locality and clear federal-city streets.");
+                picker.Close();
+                using var literals = new System.Data.DataTable();
+                literals.Columns.Add("Название");
+                literals.Rows.Add("ул [%]*' проверка");
+                literals.Rows.Add("ул посторонняя");
+                using var view = new System.Data.DataView(literals);
+                foreach (string literal in new[] { "[", "]", "%", "*", "'" })
+                {
+                    view.RowFilter = (string)typeof(formKladrPicker).GetMethod("BuildContainsFilter", BindingFlags.NonPublic | BindingFlags.Static)!
+                        .Invoke(null, new object[] { literal })!;
+                    Check(view.Count == 1, "KLADR filtering must treat punctuation literally.");
+                }
+            }
+            finally
+            {
+                foreach (int locality in fixtures)
+                    Scalar("DELETE FROM dbo.[КладрУлицы] WHERE [НаселенныйПунктId] = @id; DELETE FROM dbo.[КладрНаселенныеПункты] WHERE ID = @id;", ("@id", locality));
+            }
+            using (var missing = new formKladrPicker())
+            {
+                missing.Show();
+                Field<ComboBox>(missing, "cmbRegion").SelectedValue = Scalar("SELECT ID FROM dbo.[КладрРегионы] WHERE [Название] = N'Москва г'");
+                Check(Field<ComboBox>(missing, "cmbCity").SelectedValue is 0 && !Field<ComboBox>(missing, "cmbStreet").Enabled &&
+                    Field<Label>(missing, "_addressHint").Text.Contains("нет в текущем КЛАДР"),
+                    "Missing federal-city streets must be explained instead of substituted with suburban addresses.");
+                Field<Button>(missing, "btnSelect").PerformClick();
+                Check(missing.DialogResult == DialogResult.OK && missing.SelectedCity == "г. Москва" && missing.SelectedStreet == "",
+                    "A federal city without street data must allow a city-only address.");
+                missing.Close();
+            }
+            report.Add("KLADR verified: automatic federal-city selection, Leningrad alias, own street membership, suburb selection, dependent resets, literal filtering and a clear missing-data fallback.");
+        }
+
+        private static void VerifyFieldLayout(Control parent)
+        {
+            var children = parent.Controls.Cast<Control>().Where(control => control.Visible).ToArray();
+            foreach (var child in children)
+            {
+                if (parent is GroupBox)
+                    Check(child.Top >= parent.DisplayRectangle.Top, "Group caption overlaps its fields: " + parent.Text);
+                if (child is TextBox or ComboBox or DateTimePicker)
+                    Check(child.Height >= child.Font.Height, "An editor was vertically clipped: " + child.Name);
+                VerifyFieldLayout(child);
+            }
+            for (int i = 0; i < children.Length; i++)
+                for (int j = i + 1; j < children.Length; j++)
+                    Check(!children[i].Bounds.IntersectsWith(children[j].Bounds),
+                        $"Visible controls overlap in {parent.GetType().Name}: {children[i].Name}/{children[i].Text}, {children[j].Name}/{children[j].Text}");
+        }
+
+        private static void VerifyDocuments(SqlConnection connection, int studentId, string output, List<string> report)
+        {
+            foreach (float scale in new[] { 1f, 1.5f, 2f })
+            {
+                using var document = new formDocumentDetail(studentId, null, null);
+                document.Show();
+                if (scale != 1f)
+                {
+                    document.Font = new Font(document.Font.FontFamily, document.Font.Size * scale);
+                    document.Scale(new SizeF(scale, scale));
+                }
+                foreach (int group in new[] { 1, 2, 3, 1 })
+                {
+                    Field<ComboBox>(document, "cmbGroup").SelectedValue = group;
+                    Application.DoEvents();
+                    VerifyFieldLayout(document);
+                    Check(Field<TextBox>(document, "txtIssuedBy").Visible == (group == 1),
+                        "Only identity documents must show issuer fields.");
+                    if (scale == 1f) Capture(document, output, "document-group-" + group + ".png");
+                }
+                document.Close();
+            }
+            foreach (int group in new[] { 1, 2, 3 })
+            {
+                using (var document = new formDocumentDetail(studentId, group, null))
+                {
+                    document.Show();
+                    Field<ComboBox>(document, "cmbDocType").SelectedIndex = 0;
+                    Field<TextBox>(document, "txtSeries").Text = "DEMO";
+                    Field<TextBox>(document, "txtNumber").Text = "ПРОВЕРКА-" + group;
+                    Field<DateTimePicker>(document, "dtpDate").Value = new DateTime(2025, 5, 10);
+                    Field<Button>(document, "btnSave").PerformClick();
+                    Check(document.DialogResult == DialogResult.OK, "Saving a document without a status failed.");
+                }
+                string table = group == 1 ? "ДокументыЛичности" : group == 2 ? "ДокументыОбОбразовании" : "ДокументыАбитуриента";
+                using var query = new SqlCommand($"SELECT TOP (1) ID FROM dbo.[{table}] WHERE [СтудентId] = @student AND [Номер] = @number", connection);
+                query.Parameters.AddWithValue("@student", studentId);
+                query.Parameters.AddWithValue("@number", "ПРОВЕРКА-" + group);
+                int id = (int)query.ExecuteScalar()!;
+                using var reopened = new formDocumentDetail(studentId, group, id);
+                reopened.Show();
+                Check(Field<TextBox>(reopened, "txtSeries").Text == "DEMO" &&
+                    Field<DateTimePicker>(reopened, "dtpDate").Value.Date == new DateTime(2025, 5, 10),
+                    "Document details did not round-trip.");
+                Field<TextBox>(reopened, "txtNumber").Text += "-2";
+                Field<Button>(reopened, "btnSave").PerformClick();
+                Check(reopened.DialogResult == DialogResult.OK, "Updating a document without a status failed.");
+            }
+            report.Add("Document forms verified at normal, enlarged and double-size fonts: no overlapping visible controls; group changes, create, reopen and update all three document categories without statuses.");
+        }
+
+        private static void VerifyStatusUpgrade(SqlConnection connection, List<string> report)
+        {
+            int StatusColumns()
+            {
+                using var query = new SqlCommand(@"SELECT COUNT(*) FROM sys.columns c JOIN sys.tables t ON t.object_id = c.object_id
+                    WHERE c.[name] = N'Статус' AND t.[name] IN (N'ДокументыЛичности', N'ДокументыОбОбразовании', N'ДокументыАбитуриента', N'ЗаявкиНаКурсы')", connection);
+                return (int)query.ExecuteScalar()!;
+            }
+            string Snapshot()
+            {
+                using var query = new SqlCommand(@"SELECT
+                    (SELECT ID, [СтудентId], [Номер], [ДатаВыдачи] FROM dbo.[ДокументыЛичности] ORDER BY ID FOR JSON PATH) AS IdentityDocuments,
+                    (SELECT ID, [СтудентId], [Номер], [ДатаВыдачи] FROM dbo.[ДокументыОбОбразовании] ORDER BY ID FOR JSON PATH) AS EducationDocuments,
+                    (SELECT ID, [СтудентId], [Номер], [ДатаВыдачи] FROM dbo.[ДокументыАбитуриента] ORDER BY ID FOR JSON PATH) AS ApplicantDocuments,
+                    (SELECT ID, [СтудентId], [НаправлениеId], [НомерРегистрации], [Внебюджет] FROM dbo.[ЗаявкиНаКурсы] ORDER BY ID FOR JSON PATH) AS Applications,
+                    (SELECT * FROM dbo.[ДоговорыНаКурсы] ORDER BY [ЗаявкаId] FOR JSON PATH) AS Contracts
+                    FOR JSON PATH, WITHOUT_ARRAY_WRAPPER", connection);
+                return (string)query.ExecuteScalar()!;
+            }
+            Check(StatusColumns() == 0, "A new database must not contain obsolete status columns.");
+            string before = Snapshot();
+            using (var legacy = new SqlCommand(@"
+                ALTER TABLE dbo.[ДокументыЛичности] ADD [Статус] tinyint NOT NULL DEFAULT (1) CHECK ([Статус] BETWEEN 1 AND 3);
+                ALTER TABLE dbo.[ДокументыОбОбразовании] ADD [Статус] tinyint NOT NULL DEFAULT (2) CHECK ([Статус] BETWEEN 1 AND 3);
+                ALTER TABLE dbo.[ДокументыАбитуриента] ADD [Статус] tinyint NOT NULL CONSTRAINT [DF_Статус]]архив] DEFAULT (3);
+                ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD [Статус] nvarchar(20) NOT NULL DEFAULT (N'Подтверждена');", connection))
+                legacy.ExecuteNonQuery();
+            using (var checks = new SqlCommand(@"
+                ALTER TABLE dbo.[ДокументыАбитуриента] ADD CONSTRAINT [CK_Статус]]архив] CHECK ([Статус] BETWEEN 1 AND 3);
+                ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD CHECK ([Статус] IN (N'Новая', N'В обработке', N'Подтверждена'));", connection))
+                checks.ExecuteNonQuery();
+            Check(StatusColumns() == 4, "The legacy status fixture was not created.");
+            Check(DemoDatabase.PrepareFromCommandLine() == 0,
+                "Legacy status removal failed: " + File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "demo-setup.log")));
+            Check(StatusColumns() == 0 && Snapshot() == before, "Status removal must preserve documents, applications and contracts.");
+            Check(DemoDatabase.PrepareFromCommandLine() == 0 && Snapshot() == before, "Status removal must be repeatable.");
+            File.Delete(Path.Combine(AppContext.BaseDirectory, "demo-setup.log"));
+            report.Add("Fresh and populated legacy databases verified: four status columns removed with column/table CHECKs and DEFAULTs, escaped names and repeated execution; document, application and contract data preserved.");
         }
 
         private static T Field<T>(object instance, string name) =>

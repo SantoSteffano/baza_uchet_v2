@@ -22,32 +22,53 @@ namespace baza_uchet
         {
             Text = _documentId.HasValue ? "Документ" : "Добавить документ";
             ClientSize = new Size(595, 480);
+            MinimumSize = new Size(540, 400);
+            FormBorderStyle = FormBorderStyle.Sizable;
             BackColor = GridStyle.PageBack;
             Padding = new Padding(12);
             var category = new GroupBox
-                { Text = "Категория документа", AutoSize = true, Dock = DockStyle.Top };
+                { Text = "Категория документа", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
             var details = new GroupBox
-                { Text = "Реквизиты документа", AutoSize = true, Dock = DockStyle.Top };
+                { Text = "Реквизиты документа", AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink, Dock = DockStyle.Fill };
             GridStyle.FillFieldSection(category, 152, (lblGroup, cmbGroup), (lblDocType, cmbDocType));
             GridStyle.FillFieldSection(details, 152, (lblSeries, txtSeries), (lblNumber, txtNumber),
                 (lblDate, dtpDate), (lblIssuedBy, txtIssuedBy), (lblDeptCode, txtDeptCode),
-                (lblIssuePlace, txtIssuePlace), (lblStatus, cmbStatus));
+                (lblIssuePlace, txtIssuePlace));
             txtSeries.MaximumSize = new Size(150, 0);
             txtNumber.MaximumSize = new Size(200, 0);
             dtpDate.MaximumSize = new Size(135, 0);
             txtDeptCode.MaximumSize = new Size(150, 0);
-            cmbStatus.MaximumSize = new Size(200, 0);
+            var sections = new TableLayoutPanel
+            {
+                Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 1, RowCount = 2, Margin = Padding.Empty
+            };
+            sections.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            sections.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            sections.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            sections.Controls.Add(category, 0, 0);
+            sections.Controls.Add(details, 0, 1);
             var body = new Panel { Dock = DockStyle.Fill, AutoScroll = true };
-            body.Controls.Add(details);
-            body.Controls.Add(category);
+            body.Controls.Add(sections);
 
             var actions = new FlowLayoutPanel
                 { Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 8, 0, 0) };
             GridStyle.ApplyAccentButton(btnSave, GridStyle.ApplicationAccent);
             actions.Controls.Add(btnSave);
             actions.Controls.Add(btnCancel);
-            Controls.Add(body);
-            Controls.Add(actions);
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(body, 0, 0);
+            root.Controls.Add(actions, 0, 1);
+            Controls.Add(root);
+            AcceptButton = btnSave;
+            CancelButton = btnCancel;
+            txtSeries.MaxLength = 40;
+            txtNumber.MaxLength = 60;
+            txtIssuedBy.MaxLength = txtIssuePlace.MaxLength = 250;
+            txtDeptCode.MaxLength = 30;
             ApplyGroupLayout(0);
         }
 
@@ -55,7 +76,6 @@ namespace baza_uchet
         {
             LoadGroups();
 
-            lblStatus.Visible = cmbStatus.Visible = _documentId.HasValue;
 
             if (_documentId.HasValue)
             {
@@ -130,8 +150,9 @@ namespace baza_uchet
             int groupId = _presetGroupId!.Value;
 
             using var connection = new SqlConnection(DbConfig.ConnectionString);
-            var command = new SqlCommand($"SELECT * FROM {TableName(groupId)} WHERE ID = @id", connection);
+            var command = new SqlCommand($"SELECT * FROM {TableName(groupId)} WHERE ID = @id AND СтудентId = @studentId", connection);
             command.Parameters.AddWithValue("@id", _documentId!.Value);
+            command.Parameters.AddWithValue("@studentId", _studentId);
 
             connection.Open();
             using var reader = command.ExecuteReader();
@@ -153,11 +174,19 @@ namespace baza_uchet
                 txtIssuePlace.Text = reader["МестоВыдачи"].ToString();
             }
 
-            int status = (byte)reader["Статус"];
-            cmbStatus.SelectedIndex = status - 1;
         }
 
         private void btnSave_Click(object sender, EventArgs e)
+        {
+            try { SaveDocument(); }
+            catch (SqlException error)
+            {
+                MessageBox.Show(this, $"Не удалось сохранить документ. Проверьте подключение и выбранный вид документа. Код SQL — {error.Number}.",
+                    "Документ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+        }
+
+        private void SaveDocument()
         {
             if (cmbGroup.SelectedValue is not int groupId)
             {
@@ -170,10 +199,6 @@ namespace baza_uchet
                 MessageBox.Show(this, "Выберите вид документа.", "Оповещение", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 return;
             }
-
-            int status = _documentId.HasValue
-                ? (cmbStatus.SelectedIndex < 0 ? 1 : cmbStatus.SelectedIndex + 1)
-                : 3;
 
             using var connection = new SqlConnection(DbConfig.ConnectionString);
             connection.Open();
@@ -192,28 +217,28 @@ namespace baza_uchet
                         ВидДокументаId = @docTypeId,
                         Серия = @series,
                         Номер = @number,
-                        ДатаВыдачи = @date,
-                        Статус = @status
+                        ДатаВыдачи = @date
                         {extraSet}
-                    WHERE ID = @id", connection);
+                    WHERE ID = @id AND СтудентId = @studentId", connection);
                 command.Parameters.AddWithValue("@id", _documentId.Value);
+                command.Parameters.AddWithValue("@studentId", _studentId);
             }
             else if (groupId == 1)
             {
                 command = new SqlCommand(@"
                     INSERT INTO ДокументыЛичности
-                        (СтудентId, ВидДокументаId, Серия, Номер, ДатаВыдачи, КемВыдан, КодПодразделения, МестоВыдачи, Статус)
+                        (СтудентId, ВидДокументаId, Серия, Номер, ДатаВыдачи, КемВыдан, КодПодразделения, МестоВыдачи)
                     VALUES
-                        (@studentId, @docTypeId, @series, @number, @date, @issuedBy, @deptCode, @issuePlace, @status)", connection);
+                        (@studentId, @docTypeId, @series, @number, @date, @issuedBy, @deptCode, @issuePlace)", connection);
                 command.Parameters.AddWithValue("@studentId", _studentId);
             }
             else
             {
                 command = new SqlCommand($@"
                     INSERT INTO {tableName}
-                        (СтудентId, ВидДокументаId, Серия, Номер, ДатаВыдачи, Статус)
+                        (СтудентId, ВидДокументаId, Серия, Номер, ДатаВыдачи)
                     VALUES
-                        (@studentId, @docTypeId, @series, @number, @date, @status)", connection);
+                        (@studentId, @docTypeId, @series, @number, @date)", connection);
                 command.Parameters.AddWithValue("@studentId", _studentId);
             }
 
@@ -221,7 +246,6 @@ namespace baza_uchet
             command.Parameters.AddWithValue("@series", string.IsNullOrWhiteSpace(txtSeries.Text) ? (object)DBNull.Value : txtSeries.Text.Trim());
             command.Parameters.AddWithValue("@number", string.IsNullOrWhiteSpace(txtNumber.Text) ? (object)DBNull.Value : txtNumber.Text.Trim());
             command.Parameters.AddWithValue("@date", dtpDate.Value.Date);
-            command.Parameters.AddWithValue("@status", status);
 
             if (groupId == 1)
             {
@@ -230,7 +254,12 @@ namespace baza_uchet
                 command.Parameters.AddWithValue("@issuePlace", string.IsNullOrWhiteSpace(txtIssuePlace.Text) ? (object)DBNull.Value : txtIssuePlace.Text.Trim());
             }
 
-            command.ExecuteNonQuery();
+            if (command.ExecuteNonQuery() != 1)
+            {
+                MessageBox.Show(this, "Документ уже удалён или недоступен. Откройте список документов заново.",
+                    "Документ", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
 
             DialogResult = DialogResult.OK;
             Close();

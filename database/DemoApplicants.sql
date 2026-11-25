@@ -117,8 +117,8 @@ BEGIN TRY
                 VALUES (@Year, @Code, @Next);
 
             INSERT INTO dbo.[ЗаявкиНаКурсы]
-                ([СтудентId], [НаправлениеId], [Статус], [Внебюджет], [НомерРегистрации])
-            VALUES (@StudentId, @DirectionId, N'Новая', 1, @Prefix + CONVERT(nvarchar(20), @Next));
+                ([СтудентId], [НаправлениеId], [Внебюджет], [НомерРегистрации])
+            VALUES (@StudentId, @DirectionId, 1, @Prefix + CONVERT(nvarchar(20), @Next));
         END;
         SET @N += 1;
     END;
@@ -131,7 +131,7 @@ BEGIN CATCH
 END CATCH;
 
 SELECT с.[НомерДела], с.[Полное_имя] AS [ФИО], с.[ДатаРождения], с.[Телефон],
-    з.[НомерРегистрации] AS [НомерЗаявления], н.[Название] AS [Направление], з.[Статус]
+    з.[НомерРегистрации] AS [НомерЗаявления], н.[Название] AS [Направление]
 FROM dbo.[Студенты] с
 JOIN @People л ON с.[Заметки] = @Marker + CONVERT(nvarchar(1), л.N)
 JOIN dbo.[ЗаявкиНаКурсы] з ON з.[СтудентId] = с.ID

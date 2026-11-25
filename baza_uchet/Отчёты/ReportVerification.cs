@@ -59,10 +59,9 @@ namespace baza_uchet
                     students.Add(student);
                     if (i == scores.Length) continue;
                     int application = Exec(@"INSERT INTO dbo.[ЗаявкиНаКурсы]
-                        ([СтудентId], [НаправлениеId], [НомерРегистрации], [Внебюджет], [Статус])
-                        OUTPUT INSERTED.ID VALUES (@student, @direction, @number, 1, @status)",
-                        ("@student", student), ("@direction", directions[0]), ("@number", "ОБРАЗЕЦ-МАТ-" + (i + 1)),
-                        ("@status", i == 1 ? "Подтверждена" : i == 2 ? "В обработке" : "Новая"));
+                        ([СтудентId], [НаправлениеId], [НомерРегистрации], [Внебюджет])
+                        OUTPUT INSERTED.ID VALUES (@student, @direction, @number, 1)",
+                        ("@student", student), ("@direction", directions[0]), ("@number", "ОБРАЗЕЦ-МАТ-" + (i + 1)));
                     for (int j = 0; j < scores[i].Length; j++)
                         if (scores[i][j] is int score)
                             Exec(@"INSERT INTO dbo.[БаллыИспытаний] ([ЗаявкаId], [НаправлениеId], [ПредметId], [Балл])
@@ -81,8 +80,6 @@ namespace baza_uchet
                     "Rank must preserve ties and rank a genuine zero ahead of missing scores.");
                 Check(ranked[2].Applicant.Total == 0 && ranked[3].Applicant.Total == null,
                     "Missing marks must not turn into zero or a complete total.");
-                Check(ReportData.LoadApplications(new(year, directions[0], "Подтверждена")).Count == 1,
-                    "Status and direction filters must combine.");
                 Check(ReportData.LoadApplications(new(int.MaxValue, directions[0])).Count == 0,
                     "Year and direction filters must combine.");
                 var noExams = ReportData.LoadApplications(new(year, directions[1]));

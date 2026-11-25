@@ -10,7 +10,6 @@ namespace baza_uchet
         private readonly int? _applicationId;
         private readonly ComboBox _direction = new() { DropDownStyle = ComboBoxStyle.DropDownList, DropDownWidth = 470 };
         private readonly ComboBox _basis = new() { DropDownStyle = ComboBoxStyle.DropDownList, MaximumSize = new Size(190, 0) };
-        private readonly ComboBox _status = new() { DropDownStyle = ComboBoxStyle.DropDownList, MaximumSize = new Size(190, 0) };
         private readonly Label _basisHint = GridStyle.CreateHint("");
         private readonly TabControl _tabs = new() { Dock = DockStyle.Fill };
         private readonly TabPage _contractPage = new("Договор");
@@ -29,14 +28,12 @@ namespace baza_uchet
             Padding = new Padding(12);
             BackColor = GridStyle.PageBack;
 
-            _status.Items.AddRange(new object[] { "Новая", "В обработке", "Подтверждена" });
-            _status.SelectedIndex = 0;
             _basis.Items.AddRange(new object[] { "Бюджет", "Внебюджет" });
             _basis.SelectedIndexChanged += (_, _) => ShowContractPage();
 
-            var section = new GroupBox { Text = "Направление и статус", AutoSize = true, Dock = DockStyle.Top };
+            var section = new GroupBox { Text = "Направление и основание", AutoSize = true, Dock = DockStyle.Top };
             GridStyle.FillFieldSection(section, 112, 345, (new Label { Text = "Направление" }, _direction),
-                (new Label { Text = "Основание" }, _basis), (new Label { Text = "Статус" }, _status));
+                (new Label { Text = "Основание" }, _basis));
 
             var details = new TabPage("Основное") { BackColor = GridStyle.PageBack, Padding = new Padding(10) };
             details.Controls.Add(section);
@@ -91,7 +88,7 @@ namespace baza_uchet
             if (_applicationId.HasValue)
             {
                 using var application = new SqlCommand(@"
-                    SELECT [НаправлениеId], [Статус], [Внебюджет], COALESCE([НомерРегистрации], [Номер])
+                    SELECT [НаправлениеId], [Внебюджет], COALESCE([НомерРегистрации], [Номер])
                     FROM dbo.[ЗаявкиНаКурсы]
                     WHERE ID = @id AND [СтудентId] = @student", connection);
                 application.Parameters.Add("@id", SqlDbType.Int).Value = _applicationId.Value;
@@ -103,9 +100,8 @@ namespace baza_uchet
                     return false;
                 }
                 selectedDirection = reader.GetInt32(0);
-                _status.SelectedItem = reader.GetString(1);
-                _basis.SelectedIndex = reader.GetBoolean(2) ? 1 : 0;
-                Text = $"Заявление {reader.GetString(3)}";
+                _basis.SelectedIndex = reader.GetBoolean(1) ? 1 : 0;
+                Text = $"Заявление {reader.GetString(2)}";
             }
 
             using (var directions = new SqlCommand(@"
@@ -186,9 +182,9 @@ namespace baza_uchet
 
         private void SaveApplication(object? sender, EventArgs e)
         {
-            if (_direction.SelectedItem is not CourseLookupItem direction || _status.SelectedItem is not string status)
+            if (_direction.SelectedItem is not CourseLookupItem direction)
             {
-                Notice("Выберите одно направление и статус заявления.");
+                Notice("Выберите направление заявления.");
                 return;
             }
 
@@ -207,11 +203,11 @@ namespace baza_uchet
 
                 using var application = new SqlCommand(_applicationId.HasValue ? @"
                     UPDATE dbo.[ЗаявкиНаКурсы]
-                    SET [НаправлениеId] = @direction, [Статус] = @status, [Внебюджет] = @paid
+                    SET [НаправлениеId] = @direction, [Внебюджет] = @paid
                     OUTPUT INSERTED.ID
                     WHERE ID = @id AND [СтудентId] = @student;" : @"
-                    INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [НаправлениеId], [Статус], [Внебюджет], [НомерРегистрации])
-                    OUTPUT INSERTED.ID VALUES (@student, @direction, @status, @paid, @registration);", connection, transaction);
+                    INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [НаправлениеId], [Внебюджет], [НомерРегистрации])
+                    OUTPUT INSERTED.ID VALUES (@student, @direction, @paid, @registration);", connection, transaction);
                 if (_applicationId is int id)
                     application.Parameters.Add("@id", SqlDbType.Int).Value = id;
                 else
@@ -227,7 +223,6 @@ namespace baza_uchet
                 }
                 application.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
                 application.Parameters.Add("@direction", SqlDbType.Int).Value = direction.Id;
-                application.Parameters.Add("@status", SqlDbType.NVarChar, 20).Value = status;
                 application.Parameters.Add("@paid", SqlDbType.Bit).Value = IsPaid;
                 if (application.ExecuteScalar() is not int applicationId)
                 {

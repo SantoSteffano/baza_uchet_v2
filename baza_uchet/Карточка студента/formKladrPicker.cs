@@ -1,5 +1,6 @@
 using Microsoft.Data.SqlClient;
 using System.Data;
+using System.Text.RegularExpressions;
 
 namespace baza_uchet
 {
@@ -13,10 +14,41 @@ namespace baza_uchet
         private DataView? _citiesView;
         private DataView? _streetsView;
         private bool _bindingLists;
+        private readonly Label _addressHint = GridStyle.CreateHint("Сначала выберите регион.");
 
         public formKladrPicker()
         {
             InitializeComponent();
+            ClientSize = new Size(620, 300);
+            Padding = new Padding(12);
+            BackColor = GridStyle.PageBack;
+            lblRegion.Text = "Регион/Область";
+            lblCity.Text = "Город/Населённый пункт";
+            var section = new GroupBox
+            {
+                Text = "Адрес", Dock = DockStyle.Top, AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink
+            };
+            GridStyle.FillFieldSection(section, 175,
+                (lblRegion, cmbRegion), (lblCity, cmbCity), (lblStreet, cmbStreet));
+            var actions = new FlowLayoutPanel
+            {
+                Dock = DockStyle.Bottom, AutoSize = true, FlowDirection = FlowDirection.RightToLeft
+            };
+            actions.Controls.AddRange(new Control[] { btnSelect, btnCancel });
+            GridStyle.ApplyAccentButton(btnSelect);
+            _addressHint.Dock = DockStyle.Fill;
+            var root = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
+            root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+            root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            root.Controls.Add(section, 0, 0);
+            root.Controls.Add(_addressHint, 0, 1);
+            root.Controls.Add(actions, 0, 2);
+            Controls.Add(root);
+            AcceptButton = btnSelect;
+            CancelButton = btnCancel;
         }
 
         private void formKladrPicker_Load(object sender, EventArgs e)
@@ -35,7 +67,10 @@ namespace baza_uchet
         private static string BuildContainsFilter(string text)
         {
             if (string.IsNullOrWhiteSpace(text)) return "";
-            return "Название LIKE '%" + text.Trim().Replace("'", "''") + "%'";
+            return "Название LIKE '%" + string.Concat(text.Trim().Select(character => character switch
+            {
+                '\'' => "''", '[' => "[[]", ']' => "[]]", '%' => "[%]", '*' => "[*]", _ => character.ToString()
+            })) + "%'";
         }
 
         private void LoadRegions()
@@ -60,6 +95,7 @@ namespace baza_uchet
             if (_bindingLists)
                 return;
 
+            _addressHint.Text = "Выберите населённый пункт, затем улицу.";
             _citiesView = _streetsView = null;
             BindList(cmbCity, null);
             BindList(cmbStreet, null);
@@ -84,9 +120,27 @@ namespace baza_uchet
             command.Parameters.AddWithValue("@regionId", regionId);
             new SqlDataAdapter(command).Fill(table);
 
+            string? federalCity = FederalCityName(cmbRegion.Text);
+            DataRow? city = null;
+            if (federalCity is not null)
+            {
+                city = table.AsEnumerable().FirstOrDefault(row => NormalizeCity(row.Field<string>("Название")!) == federalCity)
+                    ?? (federalCity == "Санкт-Петербург"
+                        ? table.AsEnumerable().FirstOrDefault(row => NormalizeCity(row.Field<string>("Название")!) == "Ленинград")
+                        : null);
+                if (city is null)
+                {
+                    // The city itself is also a region. Never substitute a suburb's streets.
+                    city = table.NewRow();
+                    city["ID"] = 0;
+                    table.Rows.InsertAt(city, 0);
+                }
+                city["Название"] = "г. " + federalCity;
+            }
             _citiesView = new DataView(table);
-
             BindList(cmbCity, _citiesView);
+            if (city is not null)
+                cmbCity.SelectedValue = city["ID"];
         }
 
         private void cmbCity_TextUpdate(object sender, EventArgs e)
@@ -105,6 +159,13 @@ namespace baza_uchet
             BindList(cmbStreet, null);
             if (cmbCity.SelectedValue is not int cityId)
                 return;
+            if (cityId == 0)
+            {
+                _addressHint.Text = "Город определён по региону. Его улиц нет в текущем КЛАДР. " +
+                    "Для улицы используйте ручной ввод адреса в карточке или дополните справочник. " +
+                    "Для пригорода выберите его в списке населённых пунктов.";
+                return;
+            }
 
             try
             {
@@ -127,7 +188,23 @@ namespace baza_uchet
             _streetsView = new DataView(table);
 
             BindList(cmbStreet, _streetsView);
+            _addressHint.Text = table.Rows.Count == 0
+                ? "В КЛАДР нет улиц для выбранного населённого пункта. Можно сохранить адрес без улицы или ввести её вручную в карточке."
+                : FederalCityName(cmbRegion.Text) is not null
+                    ? "Город выбран автоматически по региону. Если нужен пригород, выберите его в списке населённых пунктов."
+                    : "Выберите улицу. Если у адреса нет улицы, поле можно оставить пустым.";
         }
+
+        internal static string? FederalCityName(string region) => NormalizeCity(region).ToLowerInvariant() switch
+        {
+            "санкт-петербург" => "Санкт-Петербург",
+            "москва" => "Москва",
+            "севастополь" => "Севастополь",
+            _ => null
+        };
+
+        private static string NormalizeCity(string name) => Regex.Replace(
+            name.Trim(), @"^(?:город\s+|г\.\s*|г\s+)|(?:\s+город|\s+г\.?)$", "", RegexOptions.IgnoreCase).Trim();
 
         private void BindList(ComboBox combo, DataView? view)
         {
@@ -138,6 +215,7 @@ namespace baza_uchet
                 combo.ValueMember = "ID";
                 combo.DataSource = view;
                 combo.SelectedIndex = -1;
+                combo.Text = "";
                 combo.Enabled = view is not null;
             }
             finally
@@ -165,6 +243,12 @@ namespace baza_uchet
                 return;
             }
 
+            if (cmbStreet.SelectedValue is not int && !string.IsNullOrWhiteSpace(cmbStreet.Text))
+            {
+                MessageBox.Show(this, "Выберите улицу из списка или очистите поле.", "КЛАДР",
+                    MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
             SelectedRegion = cmbRegion.Text;
             SelectedCity = cmbCity.Text;
             SelectedStreet = cmbStreet.SelectedValue is int ? cmbStreet.Text : "";

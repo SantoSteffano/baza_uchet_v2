@@ -21,11 +21,11 @@ namespace baza_uchet
                     new ReportColumn[] { new("№", 28), new("№ дела", 78), new("ФИО", 145),
                         new("Дата рождения", 74), new("Телефон", 100), new("Гражданство", 95),
                         new("Заявление / дата", 120), new("Направление / год", 110), new("Основание", 88),
-                        new("Статус", 102), new("Договор заключён", 80) },
+                        new("Договор заключён", 80) },
                     rows.Select((row, index) => new[] { (index + 1).ToString(), row.CaseNumber, row.Name,
                         row.BirthDate.ToString("dd.MM.yyyy"), row.Phone, row.Citizenship,
                         row.Number + "\n" + row.Date.ToString("dd.MM.yyyy"), row.Direction + "\n" + row.Year,
-                        row.Basis, row.Status, row.Concluded ? "Да" : "Нет" }).ToList()));
+                        row.Basis, row.Concluded ? "Да" : "Нет" }).ToList()));
             }
             else
             {
@@ -39,7 +39,7 @@ namespace baza_uchet
                     if (separateColumns) columns.AddRange(exams.Select(exam => new ReportColumn(exam.Name, 100)));
                     else columns.Add(new("Вступительные испытания", 220));
                     columns.AddRange(new ReportColumn[] { new("Сумма баллов", 70), new("Основание", 90),
-                        new("Статус", 110), new("Договор заключён", 85) });
+                        new("Готовность баллов", 110), new("Договор заключён", 85) });
                     var values = new List<string[]>();
                     foreach (var item in group)
                     {
@@ -49,7 +49,7 @@ namespace baza_uchet
                             row.Exams.FirstOrDefault(mark => mark.Id == exam.Id)?.Score?.ToString() ?? "—"));
                         else cells.Add(ExamText(row));
                         cells.AddRange(new[] { row.Total?.ToString() ?? "—", row.Basis,
-                            row.Status + (row.Complete ? "" : row.Exams.Count == 0 ? "\nИспытания не заданы" : "\nБаллы внесены не полностью"),
+                            row.Complete ? "Все баллы внесены" : row.Exams.Count == 0 ? "Испытания не заданы" : "Баллы внесены не полностью",
                             row.Concluded ? "Да" : "Нет" });
                         values.Add(cells.ToArray());
                     }
@@ -78,22 +78,22 @@ namespace baza_uchet
             var table = new DataTable();
             string[] columns = kind == ApplicantReportKind.Submitted
                 ? new[] { "№ дела", "ФИО", "Дата рождения", "Телефон", "Гражданство", "№ заявления", "Дата подачи",
-                    "Направление", "Год набора", "Основание", "Статус", "Договор заключён" }
+                    "Направление", "Год набора", "Основание", "Договор заключён" }
                 : new[] { "Направление", "Год набора", "Место", "№ дела", "ФИО", "№ заявления",
-                    "Вступительные испытания", "Сумма баллов", "Готовность баллов", "Основание", "Статус", "Договор заключён" };
+                    "Вступительные испытания", "Сумма баллов", "Готовность баллов", "Основание", "Договор заключён" };
             foreach (string column in columns) table.Columns.Add(column);
             if (kind == ApplicantReportKind.Submitted)
                 foreach (var row in rows)
                     table.Rows.Add(row.CaseNumber, row.Name, row.BirthDate.ToString("dd.MM.yyyy"), row.Phone,
                         row.Citizenship, row.Number, row.Date.ToString("dd.MM.yyyy"), row.Direction, row.Year,
-                        row.Basis, row.Status, row.Concluded ? "Да" : "Нет");
+                        row.Basis, row.Concluded ? "Да" : "Нет");
             else
                 foreach (var item in ReportData.Rank(rows))
                 {
                     var row = item.Applicant;
                     table.Rows.Add(row.Direction, row.Year, item.Place?.ToString() ?? "—", row.CaseNumber, row.Name,
                         row.Number, ExamText(row), row.Total?.ToString() ?? "—", row.Complete ? "Все баллы внесены" :
-                        row.Exams.Count == 0 ? "Испытания не заданы" : "Внесены не все баллы", row.Basis, row.Status,
+                        row.Exams.Count == 0 ? "Испытания не заданы" : "Внесены не все баллы", row.Basis,
                         row.Concluded ? "Да" : "Нет");
                 }
             return table;

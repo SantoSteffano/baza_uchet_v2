@@ -69,7 +69,11 @@ namespace baza_uchet
             section.BackColor = Color.White;
             section.ForeColor = HeaderText;
             section.Padding = new Padding(12, 8, 12, 12);
-            var layout = new TableLayoutPanel { ColumnCount = 2, Dock = DockStyle.Top, AutoSize = true };
+            var layout = new TableLayoutPanel
+            {
+                ColumnCount = 2, RowCount = 0, Dock = DockStyle.Top, AutoSize = true,
+                AutoSizeMode = AutoSizeMode.GrowAndShrink, Margin = Padding.Empty, Padding = Padding.Empty
+            };
             layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, labelWidth));
             layout.ColumnStyles.Add(fieldWidth > 0
                 ? new ColumnStyle(SizeType.Absolute, fieldWidth)
@@ -84,9 +88,13 @@ namespace baza_uchet
                 int row = layout.RowCount++;
                 layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
                 label.AutoSize = true;
+                label.MaximumSize = new Size(Math.Max(1, labelWidth - 6), 0);
                 label.Anchor = AnchorStyles.Left;
                 label.Margin = new Padding(0, 4, 6, 4);
-                field.Dock = DockStyle.Fill;
+                // Single-line editors keep their preferred height inside an autosized row.
+                field.Dock = DockStyle.None;
+                field.Anchor = AnchorStyles.Left | AnchorStyles.Right;
+                field.Height = field.GetPreferredSize(Size.Empty).Height;
                 field.Margin = new Padding(0, 4, 0, 4);
                 field.ForeColor = SystemColors.WindowText;
                 if (field is DateTimePicker date)
@@ -100,13 +108,6 @@ namespace baza_uchet
             section.Controls.Add(layout);
         }
 
-        public static (Color Background, Color Text)? StatusColors(string? status) => status switch
-        {
-            "Новая" or "Не проверен" => (Color.FromArgb(235, 238, 241), Color.FromArgb(53, 62, 72)),
-            "В обработке" => (Color.FromArgb(255, 237, 197), Color.FromArgb(98, 60, 12)),
-            "Подтверждена" or "Проверен" => (Color.FromArgb(200, 230, 200), Color.FromArgb(20, 90, 20)),
-            _ => null
-        };
 
         /// <summary>Делает колонку ID узкой полоской вместо равной доли ширины (актуально при AutoSizeColumnsMode.Fill).</summary>
         public static void ShrinkIdColumn(DataGridView grid, string columnName = "ID", float fillWeight = 20F)

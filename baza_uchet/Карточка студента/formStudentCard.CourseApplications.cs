@@ -30,8 +30,6 @@ namespace baza_uchet
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn { Name = "Direction", HeaderText = "Направление", FillWeight = 100 });
             _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
                 { Name = "Basis", HeaderText = "Основание", MinimumWidth = 92, FillWeight = 30 });
-            _courseApplications.Columns.Add(new DataGridViewTextBoxColumn
-                { Name = "Status", HeaderText = "Статус", MinimumWidth = 115, FillWeight = 38 });
             _courseApplications.Columns.Add(new DataGridViewCheckBoxColumn
                 { Name = "Contract", HeaderText = "Заключён договор", MinimumWidth = 108, FillWeight = 32, ReadOnly = true });
             _courseApplications.CellFormatting += FormatRecordCell;
@@ -183,7 +181,6 @@ namespace baza_uchet
             string column = grid.Columns[e.ColumnIndex].Name;
             (Color Background, Color Text)? colors = column switch
             {
-                "Status" => GridStyle.StatusColors(e.Value as string),
                 "Basis" when e.Value as string == "Внебюджет" =>
                     (GridStyle.ContractBack, GridStyle.HeaderText),
                 _ => null
@@ -220,7 +217,7 @@ namespace baza_uchet
                 using var connection = new SqlConnection(DbConfig.ConnectionString);
                 using var command = new SqlCommand(@"
                     SELECT з.ID, COALESCE(з.[НомерРегистрации], з.[Номер]), з.[ДатаСоздания],
-                        к.[Название], з.[Внебюджет], з.[Статус],
+                        к.[Название], з.[Внебюджет],
                         ISNULL(д.[Заключён], CAST(0 AS bit))
                     FROM dbo.[ЗаявкиНаКурсы] з
                     JOIN dbo.[Программы обучения] к ON к.ID = з.[НаправлениеId]
@@ -235,7 +232,7 @@ namespace baza_uchet
                 {
                     int id = reader.GetInt32(0);
                     int row = _courseApplications.Rows.Add(id, reader.GetString(1), reader.GetDateTime(2), reader.GetString(3),
-                        reader.GetBoolean(4) ? "Внебюджет" : "Бюджет", reader.GetString(5), reader.GetBoolean(6));
+                        reader.GetBoolean(4) ? "Внебюджет" : "Бюджет", reader.GetBoolean(5));
                     if (id == preferredApplicationId)
                         activeRow = row;
                 }

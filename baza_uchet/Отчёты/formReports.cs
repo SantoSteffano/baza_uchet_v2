@@ -8,7 +8,6 @@ namespace baza_uchet
         private readonly ComboBox _kind = Combo();
         private readonly ComboBox _year = Combo();
         private readonly ComboBox _direction = Combo();
-        private readonly ComboBox _status = Combo();
         private readonly DataGridView _grid = new();
         private readonly Label _summary = new()
         {
@@ -30,12 +29,10 @@ namespace baza_uchet
             Padding = new Padding(12);
             _kind.Items.AddRange(new object[] { "Подавшиеся", "Рейтинг студентов" });
             _kind.SelectedIndex = 0;
-            _status.Items.AddRange(new object[] { "Все статусы", "Новая", "В обработке", "Подтверждена" });
-            _status.SelectedIndex = 0;
-            var filters = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 4, RowCount = 2 };
-            foreach (float size in new[] { 25f, 16, 37, 22 }) filters.ColumnStyles.Add(new(SizeType.Percent, size));
-            var labels = new[] { "Отчёт", "Год набора", "Направление", "Статус заявления" };
-            Control[] fields = { _kind, _year, _direction, _status };
+            var filters = new TableLayoutPanel { Dock = DockStyle.Top, AutoSize = true, ColumnCount = 3, RowCount = 2 };
+            foreach (float size in new[] { 30f, 20, 50 }) filters.ColumnStyles.Add(new(SizeType.Percent, size));
+            var labels = new[] { "Отчёт", "Год набора", "Направление" };
+            Control[] fields = { _kind, _year, _direction };
             for (int i = 0; i < fields.Length; i++)
             {
                 filters.Controls.Add(new Label { Text = labels[i], AutoSize = true }, i, 0);
@@ -49,7 +46,6 @@ namespace baza_uchet
             {
                 _year.SelectedIndex = 0;
                 _direction.SelectedIndex = 0;
-                _status.SelectedIndex = 0;
                 BuildReport();
             };
             var filterActions = new FlowLayoutPanel { Dock = DockStyle.Top, AutoSize = true, Padding = new Padding(0, 6, 0, 0) };
@@ -96,7 +92,6 @@ namespace baza_uchet
             _year.SelectedIndexChanged += (_, _) => { UpdateDirections(); InvalidateReport(); };
             _kind.SelectedIndexChanged += (_, _) => InvalidateReport();
             _direction.SelectedIndexChanged += (_, _) => InvalidateReport();
-            _status.SelectedIndexChanged += (_, _) => InvalidateReport();
             Shown += (_, _) => LoadFilters();
         }
 
@@ -146,11 +141,10 @@ namespace baza_uchet
         {
             try
             {
-                var filter = new ReportFilter((_year.SelectedItem as Choice)?.Id, (_direction.SelectedItem as Choice)?.Id,
-                    _status.SelectedIndex > 0 ? _status.SelectedItem?.ToString() : null);
+                var filter = new ReportFilter((_year.SelectedItem as Choice)?.Id, (_direction.SelectedItem as Choice)?.Id);
                 var rows = ReportData.LoadApplications(filter);
                 var kind = (ApplicantReportKind)_kind.SelectedIndex;
-                string filters = $"Набор: {_year.SelectedItem}. Направление: {_direction.SelectedItem}. Статус: {_status.SelectedItem}.";
+                string filters = $"Набор: {_year.SelectedItem}. Направление: {_direction.SelectedItem}.";
                 _content = ApplicantReports.Build(kind, rows, filters);
                 BindRows(ApplicantReports.Grid(kind, rows));
                 _summary.Text = $"Абитуриентов — {rows.Select(row => row.StudentId).Distinct().Count()}. Заявлений — {rows.Count}. " +
@@ -188,7 +182,6 @@ namespace baza_uchet
                             "№ заявления" => 190,
                             "Готовность баллов" => 180,
                             "Телефон" => 160,
-                            "Статус" => 145,
                             "Договор заключён" => 140,
                             "Дата рождения" or "Дата подачи" => 125,
                             "Основание" or "Сумма баллов" => 120,

@@ -33,8 +33,6 @@ namespace baza_uchet
             txtDeptCode = new TextBox();
             lblIssuePlace = new Label();
             txtIssuePlace = new TextBox();
-            lblStatus = new Label();
-            cmbStatus = new ComboBox();
             btnCancel = new Button();
             btnSave = new Button();
             SuspendLayout();
@@ -164,23 +162,6 @@ namespace baza_uchet
             txtIssuePlace.Size = new Size(270, 23);
             txtIssuePlace.TabIndex = 15;
             //
-            // lblStatus
-            //
-            lblStatus.Location = new Point(16, 288);
-            lblStatus.Name = "lblStatus";
-            lblStatus.Size = new Size(140, 23);
-            lblStatus.TabIndex = 16;
-            lblStatus.Text = "Статус";
-            //
-            // cmbStatus
-            //
-            cmbStatus.DropDownStyle = ComboBoxStyle.DropDownList;
-            cmbStatus.Items.AddRange(new object[] { "Не проверен", "В обработке", "Проверен" });
-            cmbStatus.Location = new Point(162, 288);
-            cmbStatus.Name = "cmbStatus";
-            cmbStatus.Size = new Size(270, 23);
-            cmbStatus.TabIndex = 17;
-            //
             // btnCancel
             //
             btnCancel.Anchor = AnchorStyles.Bottom | AnchorStyles.Right;
@@ -224,8 +205,6 @@ namespace baza_uchet
             Controls.Add(txtDeptCode);
             Controls.Add(lblIssuePlace);
             Controls.Add(txtIssuePlace);
-            Controls.Add(lblStatus);
-            Controls.Add(cmbStatus);
             Controls.Add(btnCancel);
             Controls.Add(btnSave);
             FormBorderStyle = FormBorderStyle.FixedDialog;
@@ -257,8 +236,6 @@ namespace baza_uchet
         private TextBox txtDeptCode;
         private Label lblIssuePlace;
         private TextBox txtIssuePlace;
-        private Label lblStatus;
-        private ComboBox cmbStatus;
         private Button btnCancel;
         private Button btnSave;
     }

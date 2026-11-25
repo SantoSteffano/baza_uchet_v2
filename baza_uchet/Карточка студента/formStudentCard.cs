@@ -44,13 +44,21 @@ namespace baza_uchet
             GridStyle.FillFieldSection(document, 117,
                 (lblEduDocType, cmbEduDocType), (lblSeries, txtSeries), (lblNumber, txtNumber), (lblIssueDate, dtpIssueDate));
 
+            txtInstitution.MaximumSize = new Size(450, 0);
+            foreach (var field in new ComboBox[] { cmbInstitutionType, cmbCountry, cmbLanguage, cmbEducationType, cmbEduDocType })
+                field.MaximumSize = new Size(340, 0);
+            txtSeries.MaximumSize = new Size(150, 0);
+            txtNumber.MaximumSize = new Size(200, 0);
+            dtpIssueDate.MaximumSize = new Size(135, 0);
+
             var layout = new TableLayoutPanel
             {
-                Dock = DockStyle.Top, AutoSize = true, ColumnCount = 2, RowCount = 1,
-                MinimumSize = new Size(660, 0)
+                Dock = DockStyle.Top, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+                ColumnCount = 1, RowCount = 2
             };
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 54));
-            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 46));
+            layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             foreach (GroupBox section in new[] { grpEducation, document })
             {
                 section.Dock = DockStyle.Fill;
@@ -58,7 +66,7 @@ namespace baza_uchet
                 section.AutoSizeMode = AutoSizeMode.GrowAndShrink;
             }
             layout.Controls.Add(grpEducation, 0, 0);
-            layout.Controls.Add(document, 1, 0);
+            layout.Controls.Add(document, 0, 1);
             tabPage5.Controls.Add(layout);
         }
 
@@ -73,12 +81,7 @@ namespace baza_uchet
                 {
                     DataPropertyName = "Дата", HeaderText = "Дата выдачи", MinimumWidth = 105, FillWeight = 23,
                     DefaultCellStyle = new DataGridViewCellStyle { Format = "dd.MM.yyyy" }
-                },
-                new DataGridViewTextBoxColumn
-                {
-                    Name = "Status", DataPropertyName = "Статус", HeaderText = "Статус", MinimumWidth = 115, FillWeight = 25
                 });
-            _documents.CellFormatting += FormatRecordCell;
             var addDocument = new Button { Text = "Добавить документ" };
             var openDocument = new Button { Text = "Открыть", Enabled = false };
             var deleteDocument = new Button { Text = "Удалить", Enabled = false };
@@ -307,8 +310,7 @@ namespace baza_uchet
             using var ownConnection = sharedConnection is null ? new SqlConnection(DbConfig.ConnectionString) : null;
             using var command = new SqlCommand(@"
                 SELECT 1 AS ГруппаId, N'Личность' AS Группа, дл.ID AS ДокументId, вд.Название AS [Вид документа],
-                    CONCAT(дл.Серия, ' ', дл.Номер) AS [Серия и номер], дл.ДатаВыдачи AS Дата,
-                    CASE дл.Статус WHEN 1 THEN N'Не проверен' WHEN 2 THEN N'В обработке' ELSE N'Проверен' END AS Статус
+                    CONCAT(дл.Серия, ' ', дл.Номер) AS [Серия и номер], дл.ДатаВыдачи AS Дата
                 FROM ДокументыЛичности дл
                 JOIN ВидыДокументов вд ON дл.ВидДокументаId = вд.ID
                 WHERE дл.СтудентId = @id
@@ -316,8 +318,7 @@ namespace baza_uchet
                 UNION ALL
 
                 SELECT 2, N'Образование', до.ID, вд.Название,
-                    CONCAT(до.Серия, ' ', до.Номер), до.ДатаВыдачи,
-                    CASE до.Статус WHEN 1 THEN N'Не проверен' WHEN 2 THEN N'В обработке' ELSE N'Проверен' END
+                    CONCAT(до.Серия, ' ', до.Номер), до.ДатаВыдачи
                 FROM ДокументыОбОбразовании до
                 JOIN ВидыДокументов вд ON до.ВидДокументаId = вд.ID
                 WHERE до.СтудентId = @id
@@ -325,8 +326,7 @@ namespace baza_uchet
                 UNION ALL
 
                 SELECT 3, N'Абитуриент', да.ID, вд.Название,
-                    CONCAT(да.Серия, ' ', да.Номер), да.ДатаВыдачи,
-                    CASE да.Статус WHEN 1 THEN N'Не проверен' WHEN 2 THEN N'В обработке' ELSE N'Проверен' END
+                    CONCAT(да.Серия, ' ', да.Номер), да.ДатаВыдачи
                 FROM ДокументыАбитуриента да
                 JOIN ВидыДокументов вд ON да.ВидДокументаId = вд.ID
                 WHERE да.СтудентId = @id
@@ -472,8 +472,7 @@ namespace baza_uchet
                         ВидДокументаId = @docTypeId,
                         Серия = @series,
                         Номер = @number,
-                        ДатаВыдачи = @issueDate,
-                        Статус = 3
+                        ДатаВыдачи = @issueDate
                     WHERE ID = @id", connection, transaction);
                 command.Parameters.AddWithValue("@id", _educationDocumentId.Value);
             }
@@ -481,10 +480,10 @@ namespace baza_uchet
             {
                 command = new SqlCommand(@"
                     INSERT INTO ДокументыОбОбразовании
-                        (СтудентId, Учреждение, ТипУчебногоЗаведенияId, СтранаId, ЯзыкId, ВидОбразованияId, ВидДокументаId, Серия, Номер, ДатаВыдачи, Статус)
+                        (СтудентId, Учреждение, ТипУчебногоЗаведенияId, СтранаId, ЯзыкId, ВидОбразованияId, ВидДокументаId, Серия, Номер, ДатаВыдачи)
                     OUTPUT INSERTED.ID
                     VALUES
-                        (@studentId, @institution, @institutionTypeId, @countryId, @languageId, @educationTypeId, @docTypeId, @series, @number, @issueDate, 3)", connection, transaction);
+                        (@studentId, @institution, @institutionTypeId, @countryId, @languageId, @educationTypeId, @docTypeId, @series, @number, @issueDate)", connection, transaction);
                 command.Parameters.AddWithValue("@studentId", studentId);
             }
 

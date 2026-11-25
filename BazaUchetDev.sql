@@ -1,4 +1,4 @@
-﻿-- Выберите BazaUchetDev в SSMS. Скрипт устанавливает схему в пустую базу
+-- Выберите BazaUchetDev в SSMS. Скрипт устанавливает схему в пустую базу
 -- или добавляет модуль подготовительных курсов к существующей схеме проекта.
 SET NOCOUNT ON;
 
@@ -141,8 +141,7 @@ BEGIN TRY
             [ДатаВыдачи] date NULL,
             [КемВыдан] nvarchar(250) NULL,
             [КодПодразделения] nvarchar(30) NULL,
-            [МестоВыдачи] nvarchar(250) NULL,
-            [Статус] tinyint NOT NULL CHECK ([Статус] BETWEEN 1 AND 3)
+            [МестоВыдачи] nvarchar(250) NULL
         );
 
         CREATE TABLE dbo.[ДокументыОбОбразовании]
@@ -157,8 +156,7 @@ BEGIN TRY
             [ВидОбразованияId] int NULL REFERENCES dbo.[ВидыОбразования](ID),
             [Серия] nvarchar(40) NULL,
             [Номер] nvarchar(60) NULL,
-            [ДатаВыдачи] date NULL,
-            [Статус] tinyint NOT NULL CHECK ([Статус] BETWEEN 1 AND 3)
+            [ДатаВыдачи] date NULL
         );
 
         CREATE TABLE dbo.[ДокументыАбитуриента]
@@ -168,8 +166,7 @@ BEGIN TRY
             [ВидДокументаId] int NOT NULL REFERENCES dbo.[ВидыДокументов](ID),
             [Серия] nvarchar(40) NULL,
             [Номер] nvarchar(60) NULL,
-            [ДатаВыдачи] date NULL,
-            [Статус] tinyint NOT NULL CHECK ([Статус] BETWEEN 1 AND 3)
+            [ДатаВыдачи] date NULL
         );
 
         CREATE TABLE dbo.[СемьяСтудента]
@@ -407,8 +404,6 @@ BEGIN TRY
                 ID int IDENTITY PRIMARY KEY,
                 [СтудентId] int NOT NULL REFERENCES dbo.[Студенты](ID),
                 [ДатаСоздания] datetime2(0) NOT NULL DEFAULT (SYSDATETIME()),
-                [Статус] nvarchar(20) NOT NULL DEFAULT (N'Новая')
-                    CHECK ([Статус] IN (N'Новая', N'В обработке', N'Подтверждена')),
                 [НаправлениеId] int NOT NULL,
                 [Внебюджет] bit NOT NULL CONSTRAINT [DF_ЗаявкиНаКурсы_Внебюджет] DEFAULT (1),
                 CONSTRAINT [FK_ЗаявкиНаКурсы_Направления]
@@ -578,6 +573,47 @@ BEGIN TRY
     IF NOT EXISTS (SELECT 1 FROM sys.indexes
         WHERE object_id = OBJECT_ID(N'dbo.ДокументыАбитуриента') AND name = N'IX_ДокументыАбитуриента_Студент')
         CREATE INDEX [IX_ДокументыАбитуриента_Студент] ON dbo.[ДокументыАбитуриента] ([СтудентId]);
+
+    -- Статусы документов и заявлений больше не участвуют в работе отделения.
+    -- Убираются только сами поля и их одиночные CHECK/DEFAULT, строки сохраняются.
+    DECLARE @StatusTable sysname, @StatusObject int, @StatusColumn int, @StatusSql nvarchar(max);
+    DECLARE ObsoleteStatuses CURSOR LOCAL STATIC READ_ONLY FOR
+        SELECT t.[name], t.object_id, c.column_id
+        FROM sys.tables t
+        JOIN sys.schemas s ON s.schema_id = t.schema_id
+        JOIN sys.columns c ON c.object_id = t.object_id
+        WHERE s.[name] = N'dbo' AND c.[name] = N'Статус'
+            AND t.[name] IN (N'ДокументыЛичности', N'ДокументыОбОбразовании',
+                N'ДокументыАбитуриента', N'ЗаявкиНаКурсы');
+    OPEN ObsoleteStatuses;
+    FETCH NEXT FROM ObsoleteStatuses INTO @StatusTable, @StatusObject, @StatusColumn;
+    WHILE @@FETCH_STATUS = 0
+    BEGIN
+        -- Незнакомые индексы, ключи и составные проверки не удаляются автоматически.
+        -- Если они зависят от поля, SQL Server отменит обновление целиком.
+        SET @StatusSql = N'';
+        SELECT @StatusSql = @StatusSql + N'ALTER TABLE dbo.' + QUOTENAME(@StatusTable)
+            + N' DROP CONSTRAINT ' + QUOTENAME(d.[name]) + N';'
+        FROM sys.default_constraints d
+        WHERE d.parent_object_id = @StatusObject AND d.parent_column_id = @StatusColumn;
+        SELECT @StatusSql = @StatusSql + N'ALTER TABLE dbo.' + QUOTENAME(@StatusTable)
+            + N' DROP CONSTRAINT ' + QUOTENAME(c.[name]) + N';'
+        FROM sys.check_constraints c
+        WHERE c.parent_object_id = @StatusObject
+            AND (c.parent_column_id = @StatusColumn OR (
+                EXISTS (SELECT 1 FROM sys.sql_expression_dependencies d
+                    WHERE d.referencing_id = c.object_id AND d.referenced_id = @StatusObject
+                        AND d.referenced_minor_id = @StatusColumn)
+                AND NOT EXISTS (SELECT 1 FROM sys.sql_expression_dependencies d
+                    WHERE d.referencing_id = c.object_id AND d.referenced_id = @StatusObject
+                        AND d.referenced_minor_id <> @StatusColumn)));
+        SET @StatusSql = @StatusSql + N'ALTER TABLE dbo.' + QUOTENAME(@StatusTable)
+            + N' DROP COLUMN [Статус];';
+        EXEC sys.sp_executesql @StatusSql;
+        FETCH NEXT FROM ObsoleteStatuses INTO @StatusTable, @StatusObject, @StatusColumn;
+    END;
+    CLOSE ObsoleteStatuses;
+    DEALLOCATE ObsoleteStatuses;
 
     -- В приёме на подготовительное отделение отдельный справочник профилей не используется.
     -- В старых базах на него могут ссылаться поля других таблиц.

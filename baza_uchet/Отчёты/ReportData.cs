@@ -4,14 +4,14 @@ using Microsoft.Data.SqlClient;
 
 namespace baza_uchet
 {
-    internal sealed record ReportFilter(int? YearId = null, int? DirectionId = null, string? Status = null);
+    internal sealed record ReportFilter(int? YearId = null, int? DirectionId = null);
     internal sealed record ReportDirection(int Id, string Name, int YearId, int Year);
     internal sealed record ReportExam(int Id, string Name, int? Score);
 
     internal sealed record ApplicantReportRow(
         int ApplicationId, int StudentId, string CaseNumber, string Name, DateTime BirthDate,
         string Phone, string Citizenship, string Number, DateTime Date, int DirectionId,
-        string Direction, string Department, int Year, bool Paid, string Status, bool Concluded,
+        string Direction, string Department, int Year, bool Paid, bool Concluded,
         List<ReportExam> Exams)
     {
         public bool Complete => Exams.Count > 0 && Exams.All(exam => exam.Score.HasValue);
@@ -58,7 +58,7 @@ namespace baza_uchet
             using var command = new SqlCommand(@"
                 SELECT з.ID, с.ID, с.[НомерДела], с.[Полное_имя], с.[ДатаРождения], с.[Телефон],
                     гр.[Название], COALESCE(з.[НомерРегистрации], з.[Номер]), з.[ДатаСоздания],
-                    н.ID, н.[Название], п.[Название], г.[Год], з.[Внебюджет], з.[Статус],
+                    н.ID, н.[Название], п.[Название], г.[Год], з.[Внебюджет],
                     ISNULL(д.[Заключён], CAST(0 AS bit)), пр.ID, пр.[Название], б.[Балл]
                 FROM dbo.[ЗаявкиНаКурсы] з
                 JOIN dbo.[Студенты] с ON с.ID = з.[СтудентId]
@@ -71,12 +71,10 @@ namespace baza_uchet
                 LEFT JOIN dbo.[Предметы] пр ON пр.ID = пн.[ПредметId]
                 LEFT JOIN dbo.[БаллыИспытаний] б ON б.[ЗаявкаId] = з.ID AND б.[ПредметId] = пр.ID
                 WHERE (@year IS NULL OR г.ID = @year) AND (@direction IS NULL OR н.ID = @direction)
-                    AND (@status IS NULL OR з.[Статус] = @status)
                 ORDER BY г.[Год] DESC, н.[Название], н.ID, с.[Фамилия], с.[Имя], с.[Отчество],
                     с.ID, з.[ДатаСоздания], з.ID, пр.[Название], пр.ID", connection);
             command.Parameters.Add("@year", SqlDbType.Int).Value = (object?)filter.YearId ?? DBNull.Value;
             command.Parameters.Add("@direction", SqlDbType.Int).Value = (object?)filter.DirectionId ?? DBNull.Value;
-            command.Parameters.Add("@status", SqlDbType.NVarChar, 20).Value = (object?)filter.Status ?? DBNull.Value;
             connection.Open();
             using var reader = command.ExecuteReader();
             var rows = new Dictionary<int, ApplicantReportRow>();
@@ -88,12 +86,12 @@ namespace baza_uchet
                     row = new(id, reader.GetInt32(1), Text(reader, 2), reader.GetString(3), reader.GetDateTime(4),
                         reader.GetString(5), reader.GetString(6), reader.GetString(7), reader.GetDateTime(8),
                         reader.GetInt32(9), reader.GetString(10), reader.GetString(11), reader.GetInt32(12),
-                        reader.GetBoolean(13), reader.GetString(14), reader.GetBoolean(15), new());
+                        reader.GetBoolean(13), reader.GetBoolean(14), new());
                     rows.Add(id, row);
                 }
-                if (!reader.IsDBNull(16))
-                    row.Exams.Add(new(reader.GetInt32(16), reader.GetString(17),
-                        reader.IsDBNull(18) ? null : reader.GetByte(18)));
+                if (!reader.IsDBNull(15))
+                    row.Exams.Add(new(reader.GetInt32(15), reader.GetString(16),
+                        reader.IsDBNull(17) ? null : reader.GetByte(17)));
             }
             return rows.Values.ToList();
         }
@@ -155,7 +153,7 @@ namespace baza_uchet
                 OUTER APPLY (
                     SELECT TOP (1) в.[Название] AS [Вид], л.[Серия], л.[Номер], л.[КемВыдан], л.[ДатаВыдачи]
                     FROM dbo.[ДокументыЛичности] л JOIN dbo.[ВидыДокументов] в ON в.ID = л.[ВидДокументаId]
-                    WHERE л.[СтудентId] = с.ID ORDER BY CASE л.[Статус] WHEN 3 THEN 0 ELSE 1 END, л.ID DESC
+                    WHERE л.[СтудентId] = с.ID ORDER BY л.[ДатаВыдачи] DESC, л.ID DESC
                 ) лич
                 WHERE д.[СтудентId] = @student AND д.[ЗаявкаId] = @application", connection);
             command.Parameters.Add("@student", SqlDbType.Int).Value = studentId;
