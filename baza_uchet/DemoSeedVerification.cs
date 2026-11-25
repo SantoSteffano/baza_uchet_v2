@@ -56,7 +56,7 @@ namespace baza_uchet
                 RunSql(FixtureSql);
                 string before = Protected();
                 string seed = ReadResource("FinalizeDemo.sql");
-                RunSql(seed);
+                RunSql(ReadResource("BazaUchetDev.sql") + "\nGO\n" + seed);
                 Check(Protected() == before, "The first three applicants' names, birth dates, contacts and entered marks changed.");
                 Check((int)Scalar("SELECT COUNT(*) FROM dbo.[Студенты]")! == 5 &&
                     (int)Scalar("SELECT COUNT(*) FROM dbo.[ЗаявкиНаКурсы]")! == 5 &&
@@ -66,7 +66,7 @@ namespace baza_uchet
                     (int)Scalar("SELECT COUNT(*) FROM dbo.[ДоговорыНаКурсы]")! == 4,
                     "The finalized fixture has duplicate or missing cards, applications, documents, relatives or contracts.");
                 string first = Snapshot();
-                RunSql(seed);
+                RunSql(ReadResource("BazaUchetDev.sql") + "\nGO\n" + seed);
                 Check(Snapshot() == first, "Repeated finalization changed data or consumed new registration numbers.");
                 RunSql("UPDATE dbo.[Студенты] SET [Заметки] = N'Обычная карточка' WHERE [НомерДела] = N'ВШТЭ-1'");
                 string refused = Snapshot();
@@ -342,6 +342,13 @@ namespace baza_uchet
             INSERT dbo.[БаллыИспытаний] ([ЗаявкаId], [НаправлениеId], [ПредметId], [Балл]) VALUES (6, 11, 16, 80);
             INSERT dbo.[НумерацияЗаявлений] ([Год], [Аббревиатура], [ПоследнийНомер]) VALUES (2026, N'ПРИ10', 5);
             INSERT dbo.[НумерацияЗаявлений] ([Год], [Аббревиатура], [ПоследнийНомер]) VALUES (2026, N'ПРО9', 1);
+            ALTER TABLE dbo.[ДокументыЛичности] ADD [Статус] tinyint NOT NULL CONSTRAINT [DF_Fixture_Identity] DEFAULT (3) CHECK ([Статус] BETWEEN 1 AND 3);
+            ALTER TABLE dbo.[ДокументыОбОбразовании] ADD [Статус] tinyint NOT NULL CONSTRAINT [DF_Fixture_Education] DEFAULT (3) CHECK ([Статус] BETWEEN 1 AND 3);
+            ALTER TABLE dbo.[ДокументыАбитуриента] ADD [Статус] tinyint NOT NULL CONSTRAINT [DF_Fixture_Applicant] DEFAULT (3) CHECK ([Статус] BETWEEN 1 AND 3);
+            ALTER TABLE dbo.[ДокументыЛичности] DROP CONSTRAINT [DF_Fixture_Identity];
+            ALTER TABLE dbo.[ДокументыОбОбразовании] DROP CONSTRAINT [DF_Fixture_Education];
+            ALTER TABLE dbo.[ДокументыАбитуриента] DROP CONSTRAINT [DF_Fixture_Applicant];
+            ALTER TABLE dbo.[ЗаявкиНаКурсы] ADD [Статус] nvarchar(20) NOT NULL DEFAULT (N'Новая') CHECK ([Статус] IN (N'Новая', N'В обработке', N'Подтверждена'));
             INSERT dbo.[КладрРегионы] ([Название]) VALUES (N'Санкт-Петербург г'), (N'Курская обл'), (N'Мурманская обл');
             INSERT dbo.[КладрНаселенныеПункты] ([Название], [РегионId]) VALUES (N'г Ленинград', 1), (N'г Пушкин', 1), (N'г Курск', 2), (N'г Мурманск', 3);
             INSERT dbo.[КладрУлицы] ([Название], [НаселенныйПунктId]) VALUES (N'пр-кт Энгельса', 1), (N'пр-кт Науки', 1), (N'ул Совхозная', 2), (N'ул Союзная', 3), (N'проезд Брянский', 4);
