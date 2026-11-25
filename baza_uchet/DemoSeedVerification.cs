@@ -112,15 +112,17 @@ namespace baza_uchet
                     using (var card = new formStudentCard(row.StudentId))
                     {
                         card.Show();
+                    Application.DoEvents();
                         Field<TabControl>(card, "tabControl1").SelectedTab = Field<TabPage>(card, "tabPage4");
                         Capture(card, output, "finalized-card-" + number + ".png");
                         card.Close();
                     }
                     using var application = new formCourseApplication(row.StudentId, row.ApplicationId);
                     application.Show();
+                    Application.DoEvents();
                     Field<TabControl>(application, "_tabs").SelectedTab = Field<TabPage>(application, "_contractPage");
                     var fields = Field<CourseContractFields>(application, "_contractFields");
-                    Check((int)fields.ReadValues().Payer == (number == 4 ? 2 : 1), "The completed contract did not reload into the editor.");
+                    Check((int)fields.ReadValues().Payer == (number == 4 ? 2 : 1), "The completed contract did not reload into the editor for case " + number + ": payer=" + fields.ReadValues().Payer);
                     Capture(application, output, "finalized-editor-" + number + ".png");
                     ((Button)application.AcceptButton!).PerformClick();
                     Check(application.DialogResult == DialogResult.OK, "The finalized application could not be saved through the program.");
@@ -144,6 +146,7 @@ namespace baza_uchet
             using (var create = new formCourseApplication(student, null))
             {
                 create.Show();
+                    Application.DoEvents();
                 Field<ComboBox>(create, "_direction").SelectedIndex = 0;
                 Field<ComboBox>(create, "_basis").SelectedIndex = 0;
                 ((Button)create.AcceptButton!).PerformClick();
@@ -161,6 +164,7 @@ namespace baza_uchet
                 using (var edit = new formCourseApplication(student, applicationId))
                 {
                     edit.Show();
+                    Application.DoEvents();
                     var directions = Field<ComboBox>(edit, "_direction");
                     directions.SelectedIndex = (directions.SelectedIndex + 1) % directions.Items.Count;
                     ((Button)edit.AcceptButton!).PerformClick();
@@ -176,6 +180,7 @@ namespace baza_uchet
                 using (var same = new formCourseApplication(student, applicationId))
                 {
                     same.Show();
+                    Application.DoEvents();
                     ((Button)same.AcceptButton!).PerformClick();
                     Check(same.DialogResult == DialogResult.OK, "Saving an unchanged direction failed.");
                 }

@@ -73,6 +73,21 @@ jobs:
           path: ${{ runner.temp }}/baza-uchet-demo/verification
           if-no-files-found: ignore
           retention-days: 7
+      - name: Prepare the single-file demonstration data update
+        shell: pwsh
+        run: |
+          $folder = Join-Path $env:RUNNER_TEMP 'baza-uchet-data-update'
+          New-Item -Path $folder -ItemType Directory -Force | Out-Null
+          $schema = Get-Content -LiteralPath 'BazaUchetDev.sql' -Raw -Encoding utf8
+          $data = Get-Content -LiteralPath 'database/FinalizeDemo.sql' -Raw -Encoding utf8
+          $text = "USE [BazaUchetDev];`r`nGO`r`n" + $schema + "`r`nGO`r`n" + $data
+          [System.IO.File]::WriteAllText((Join-Path $folder 'Заполнить_демобазу.sql'), $text, [System.Text.UTF8Encoding]::new($true))
+      - uses: actions/upload-artifact@v7
+        with:
+          name: VShTE-demo-data-update
+          path: ${{ runner.temp }}/baza-uchet-data-update
+          if-no-files-found: error
+          retention-days: 30
       - name: Publish the application without verification code
         shell: pwsh
         run: >
