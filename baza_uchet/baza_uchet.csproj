@@ -1,4 +1,4 @@
-﻿<Project Sdk="Microsoft.NET.Sdk">
+<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
@@ -32,6 +32,7 @@
 
   <ItemGroup Condition="'$(DemoPackage)' == 'true' and '$(DemoVerification)' == 'true'">
     <EmbeddedResource Include="../database/DemoApplicants.sql" LogicalName="DemoApplicants.sql" />
+    <EmbeddedResource Include="../database/FinalizeDemo.sql" LogicalName="FinalizeDemo.sql" />
   </ItemGroup>
 
 </Project>

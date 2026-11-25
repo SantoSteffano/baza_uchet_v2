@@ -9,6 +9,7 @@ on:
       - BazaUchetDev.sql
       - database/KladrSeed.sql.zip
       - database/DemoApplicants.sql
+      - database/FinalizeDemo.sql
       - 'deployment/**'
       - .github/workflows/windows-demo.yml
 

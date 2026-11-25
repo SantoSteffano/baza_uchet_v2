@@ -267,6 +267,7 @@ namespace baza_uchet
                     Capture(document, output, "document.png");
                     document.Close();
                 }
+                DemoSeedVerification.Run(output, report);
                 File.WriteAllLines(Path.Combine(output, "result.txt"), report);
                 return 0;
             }

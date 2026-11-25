@@ -201,26 +201,41 @@ namespace baza_uchet
                 connection.Open();
                 using var transaction = connection.BeginTransaction();
 
+                bool needsNumber = !_applicationId.HasValue;
+                if (_applicationId is int storedId)
+                {
+                    using var previous = new SqlCommand(@"
+                        SELECT [НаправлениеId] FROM dbo.[ЗаявкиНаКурсы] WITH (UPDLOCK, HOLDLOCK)
+                        WHERE ID = @id AND [СтудентId] = @student;", connection, transaction);
+                    previous.Parameters.Add("@id", SqlDbType.Int).Value = storedId;
+                    previous.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
+                    if (previous.ExecuteScalar() is not int previousDirection)
+                    {
+                        transaction.Rollback();
+                        Notice("Заявление больше недоступно.");
+                        return;
+                    }
+                    needsNumber = previousDirection != direction.Id;
+                }
+                string? registration = needsNumber ? ReserveApplicationNumber(connection, transaction, direction.Id) : null;
+                if (needsNumber && registration is null)
+                {
+                    transaction.Rollback();
+                    Notice("Выбранное направление больше недоступно.");
+                    return;
+                }
+
                 using var application = new SqlCommand(_applicationId.HasValue ? @"
                     UPDATE dbo.[ЗаявкиНаКурсы]
-                    SET [НаправлениеId] = @direction, [Внебюджет] = @paid
+                    SET [НаправлениеId] = @direction, [Внебюджет] = @paid,
+                        [НомерРегистрации] = COALESCE(@registration, [НомерРегистрации])
                     OUTPUT INSERTED.ID
                     WHERE ID = @id AND [СтудентId] = @student;" : @"
                     INSERT INTO dbo.[ЗаявкиНаКурсы] ([СтудентId], [НаправлениеId], [Внебюджет], [НомерРегистрации])
                     OUTPUT INSERTED.ID VALUES (@student, @direction, @paid, @registration);", connection, transaction);
                 if (_applicationId is int id)
                     application.Parameters.Add("@id", SqlDbType.Int).Value = id;
-                else
-                {
-                    string? registration = ReserveApplicationNumber(connection, transaction, direction.Id);
-                    if (registration is null)
-                    {
-                        transaction.Rollback();
-                        Notice("Выбранное направление больше недоступно.");
-                        return;
-                    }
-                    application.Parameters.Add("@registration", SqlDbType.NVarChar, 64).Value = registration;
-                }
+                application.Parameters.Add("@registration", SqlDbType.NVarChar, 64).Value = (object?)registration ?? DBNull.Value;
                 application.Parameters.Add("@student", SqlDbType.Int).Value = _studentId;
                 application.Parameters.Add("@direction", SqlDbType.Int).Value = direction.Id;
                 application.Parameters.Add("@paid", SqlDbType.Bit).Value = IsPaid;
