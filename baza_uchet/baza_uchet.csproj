@@ -12,27 +12,4 @@
     <PackageReference Include="Microsoft.Data.SqlClient" Version="7.0.2" />
   </ItemGroup>
 
-  <PropertyGroup Condition="'$(DemoPackage)' == 'true'">
-    <DefineConstants>$(DefineConstants);DEMO_PACKAGE</DefineConstants>
-    <PublishSingleFile>true</PublishSingleFile>
-    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
-    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
-    <DebugType>None</DebugType>
-    <DebugSymbols>false</DebugSymbols>
-  </PropertyGroup>
-
-  <PropertyGroup Condition="'$(DemoPackage)' == 'true' and '$(DemoVerification)' == 'true'">
-    <DefineConstants>$(DefineConstants);DEMO_VERIFICATION</DefineConstants>
-  </PropertyGroup>
-
-  <ItemGroup Condition="'$(DemoPackage)' == 'true'">
-    <EmbeddedResource Include="../BazaUchetDev.sql" LogicalName="BazaUchetDev.sql" />
-    <EmbeddedResource Include="../database/KladrSeed.sql.zip" LogicalName="KladrSeed.sql.zip" />
-  </ItemGroup>
-
-  <ItemGroup Condition="'$(DemoPackage)' == 'true' and '$(DemoVerification)' == 'true'">
-    <EmbeddedResource Include="../database/DemoApplicants.sql" LogicalName="DemoApplicants.sql" />
-    <EmbeddedResource Include="../database/FinalizeDemo.sql" LogicalName="FinalizeDemo.sql" />
-  </ItemGroup>
-
 </Project>
